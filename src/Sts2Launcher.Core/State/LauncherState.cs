@@ -48,8 +48,8 @@ public sealed class LaunchProfile
     /// <summary>Extra command-line arguments passed to the game.</summary>
     public string LaunchArguments { get; set; } = "";
 
-    /// <summary>For the Steam copy: start through the Steam client instead of running the exe directly.</summary>
-    public bool LaunchThroughSteam { get; set; } = true;
+    /// <summary>Godot rendering driver passed as --rendering-driver; empty lets the game decide.</summary>
+    public string RenderingDriver { get; set; } = "vulkan";
 }
 
 public sealed class LauncherState

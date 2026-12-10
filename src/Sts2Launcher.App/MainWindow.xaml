@@ -55,11 +55,17 @@
                         </ComboBox>
                         <TextBlock Style="{StaticResource Hint}" Text="还没有游戏？到“游戏”页查找 Steam 版、添加文件夹或导入电脑版压缩包。" />
 
-                        <CheckBox Content="通过 Steam 客户端启动" IsChecked="{Binding LaunchThroughSteam}"
-                                  IsEnabled="{Binding CanChooseSteamLaunch}" Margin="0,4,0,8" />
+                        <TextBlock Text="渲染方式" Margin="0,4,0,4" />
+                        <ComboBox ItemsSource="{Binding RenderingDrivers}" SelectedItem="{Binding RenderingDriver}" Margin="0,0,0,8" />
 
-                        <TextBlock Text="启动参数（可选）" Margin="0,4,0,4" />
-                        <TextBox Text="{Binding LaunchArguments, UpdateSourceTrigger=LostFocus}" Margin="0,0,0,16" />
+                        <TextBlock Text="额外启动参数（可选）" Margin="0,4,0,4" />
+                        <TextBox Text="{Binding LaunchArguments, UpdateSourceTrigger=PropertyChanged, Delay=400}" Margin="0,0,0,8" />
+
+                        <TextBlock Text="将要运行的命令" Margin="0,4,0,4" />
+                        <TextBox Text="{Binding CommandPreview, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap"
+                                 FontFamily="Consolas" Background="#F7F7F7" Margin="0,0,0,4" />
+                        <TextBlock Style="{StaticResource Hint}"
+                                   Text="游戏总是以 --force-steam off 直接启动，不需要打开或登录 Steam 客户端。离线存档在 %APPDATA%\SlayTheSpire2\default\1。" />
 
                         <Button Content="启动游戏" Command="{Binding LaunchCommand}" FontSize="18" Padding="24,10"
                                 HorizontalAlignment="Left" Margin="0" />
@@ -380,7 +386,7 @@
                                 <TextBlock Style="{StaticResource SectionTitle}" Text="云存档" />
                                 <TextBlock Style="{StaticResource Hint}"
                                            Text="同步前会比较两边的改动：只有一边改过就直接同步；两边都改过会先问你。下载云存档前，本地存档会先打包备份。" />
-                                <TextBlock Text="本地存档文件夹：" Margin="0,0,0,2" />
+                                <TextBlock Text="本地存档文件夹（启动器启动游戏时用的离线存档）：" Margin="0,0,0,2" />
                                 <TextBox Text="{Binding SaveFolder, Mode=OneWay}" IsReadOnly="True" Margin="0,0,0,6" />
                                 <CheckBox Content="同时同步游戏设置（settings.save）" IsChecked="{Binding IncludeSettings}" Margin="0,0,0,6" />
                                 <WrapPanel>

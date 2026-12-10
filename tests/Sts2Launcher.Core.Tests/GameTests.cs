@@ -112,7 +112,7 @@ public class GameImporterTests
         Assert.Equal(GameSource.Imported, record.Source);
         Assert.Equal("v0.113.1", record.Version);
         Assert.True(File.Exists(Path.Combine(record.Directory, GameConstants.ExeName)));
-        Assert.Equal("2868840", File.ReadAllText(Path.Combine(record.Directory, "steam_appid.txt")));
+        Assert.False(File.Exists(Path.Combine(record.Directory, "steam_appid.txt")));
         Assert.Empty(Directory.GetDirectories(paths.StagingDir));
     }
 

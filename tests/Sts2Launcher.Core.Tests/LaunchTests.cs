@@ -182,20 +182,34 @@ public class GameLauncherTests
 
         Assert.NotNull(env.Started);
         Assert.EndsWith(GameConstants.ExeName, env.Started!.FileName);
-        Assert.Equal("--fast", env.Started.Arguments);
+        Assert.Equal("--rendering-driver vulkan --force-steam off --fast", env.Started.Arguments);
         Assert.True(File.Exists(Path.Combine(ModDeployer.ManagedDir(game.Directory), "000_ModA", "ModA.dll")));
         Assert.Contains("ModA", File.ReadAllText(settings));
         Assert.NotEmpty(report.Log);
     }
 
     [Fact]
-    public void SteamCopyGoesThroughSteamClient()
+    public void SteamCopyAlsoStartsDirectlyWithoutSteam()
     {
-        var info = GameLauncher.BuildStartInfo(
-            new LaunchProfile { LaunchArguments = "-a b" },
-            new GameRecord { Source = GameSource.Steam, Directory = "C:\\x" });
-        Assert.Equal("steam://run/2868840//-a%20b/", info.FileName);
-        Assert.True(info.UseShellExecute);
+        var game = new GameRecord { Source = GameSource.Steam, Directory = Path.Combine("C:", "Games", "Slay the Spire 2") };
+        var info = GameLauncher.BuildStartInfo(new LaunchProfile(), game);
+        Assert.False(info.UseShellExecute);
+        Assert.EndsWith(GameConstants.ExeName, info.FileName);
+        Assert.Equal("--rendering-driver vulkan --force-steam off", info.Arguments);
+        Assert.Equal($"\"{Path.Combine(game.Directory, GameConstants.ExeName)}\" --rendering-driver vulkan --force-steam off",
+            GameLauncher.CommandLine(new LaunchProfile(), game));
+    }
+
+    [Theory]
+    [InlineData("", "vulkan", "--rendering-driver vulkan --force-steam off")]
+    [InlineData("", "", "--force-steam off")]
+    [InlineData("--force-steam on --fast", "vulkan", "--rendering-driver vulkan --force-steam off --fast")]
+    [InlineData("--force-steam=on", "d3d12", "--rendering-driver d3d12 --force-steam off")]
+    [InlineData("--rendering-driver opengl3", "vulkan", "--force-steam off --rendering-driver opengl3")]
+    [InlineData("--name \"two words\"", "", "--force-steam off --name \"two words\"")]
+    public void AlwaysForcesSteamOff(string userArgs, string driver, string expected)
+    {
+        Assert.Equal(expected, GameLauncher.BuildArguments(new LaunchProfile { LaunchArguments = userArgs, RenderingDriver = driver }));
     }
 
     [Fact]

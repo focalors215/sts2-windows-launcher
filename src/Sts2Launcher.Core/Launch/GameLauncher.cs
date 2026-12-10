@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Globalization;
 using Sts2Launcher.Core.Mods;
 using Sts2Launcher.Core.State;
 
@@ -83,23 +82,93 @@ public sealed class GameLauncher
 
         var startInfo = BuildStartInfo(profile, game);
         _environment.Start(startInfo);
-        log.Add($"已启动：{startInfo.FileName} {startInfo.Arguments}".TrimEnd());
+        log.Add("已启动：" + CommandLine(profile, game));
         return new LaunchReport(log, issues.Where(i => i.Level == IssueLevel.Warning).ToList());
     }
 
-    public static ProcessStartInfo BuildStartInfo(LaunchProfile profile, GameRecord game)
-    {
-        string arguments = profile.LaunchArguments?.Trim() ?? "";
-        if (game.Source == GameSource.Steam && profile.LaunchThroughSteam)
-        {
-            string url = $"steam://run/{GameConstants.SteamAppId.ToString(CultureInfo.InvariantCulture)}";
-            if (arguments.Length > 0) url += "//" + Uri.EscapeDataString(arguments) + "/";
-            return new ProcessStartInfo(url) { UseShellExecute = true };
-        }
-        return new ProcessStartInfo(Path.Combine(game.Directory, GameConstants.ExeName), arguments)
+    /// <summary>
+    /// Always starts the exe directly with <c>--force-steam off</c>, so the game runs without the Steam client or a Steam login.
+    /// </summary>
+    public static ProcessStartInfo BuildStartInfo(LaunchProfile profile, GameRecord game) =>
+        new(ExePath(game), BuildArguments(profile))
         {
             WorkingDirectory = game.Directory,
             UseShellExecute = false,
         };
+
+    /// <summary>The full command line, as shown in the launch preview.</summary>
+    public static string CommandLine(LaunchProfile profile, GameRecord game)
+    {
+        string arguments = BuildArguments(profile);
+        return $"\"{ExePath(game)}\"" + (arguments.Length > 0 ? " " + arguments : "");
     }
+
+    /// <summary>
+    /// The rendering driver (unless the user's own arguments pick one), then <c>--force-steam off</c>, then the user's arguments.
+    /// Any <c>--force-steam</c> the user typed is dropped: launching through Steam is not supported.
+    /// </summary>
+    public static string BuildArguments(LaunchProfile profile)
+    {
+        var user = SplitArguments(profile.LaunchArguments ?? "");
+        user = RemoveOption(user, ForceSteamOption);
+        var parts = new List<string>();
+        string driver = (profile.RenderingDriver ?? "").Trim();
+        if (driver.Length > 0 && !user.Any(a => a.Equals(RenderingDriverOption, StringComparison.OrdinalIgnoreCase)))
+        {
+            parts.Add(RenderingDriverOption);
+            parts.Add(driver);
+        }
+        parts.Add(ForceSteamOption);
+        parts.Add("off");
+        parts.AddRange(user);
+        return string.Join(" ", parts.Select(Quote));
+    }
+
+    public const string ForceSteamOption = "--force-steam";
+    public const string RenderingDriverOption = "--rendering-driver";
+
+    private static string ExePath(GameRecord game) => Path.Combine(game.Directory, GameConstants.ExeName);
+
+    /// <summary>Splits like the Windows command line: spaces separate, double quotes group.</summary>
+    internal static List<string> SplitArguments(string text)
+    {
+        var result = new List<string>();
+        var current = new System.Text.StringBuilder();
+        bool quoted = false, any = false;
+        foreach (char c in text)
+        {
+            if (c == '"') { quoted = !quoted; any = true; continue; }
+            if (char.IsWhiteSpace(c) && !quoted)
+            {
+                if (any) result.Add(current.ToString());
+                current.Clear();
+                any = false;
+                continue;
+            }
+            current.Append(c);
+            any = true;
+        }
+        if (any) result.Add(current.ToString());
+        return result;
+    }
+
+    /// <summary>Removes "--name value" and "--name=value".</summary>
+    private static List<string> RemoveOption(List<string> args, string name)
+    {
+        var result = new List<string>();
+        for (int i = 0; i < args.Count; i++)
+        {
+            if (args[i].Equals(name, StringComparison.OrdinalIgnoreCase))
+            {
+                if (i + 1 < args.Count && !args[i + 1].StartsWith('-')) i++;
+                continue;
+            }
+            if (args[i].StartsWith(name + "=", StringComparison.OrdinalIgnoreCase)) continue;
+            result.Add(args[i]);
+        }
+        return result;
+    }
+
+    private static string Quote(string arg) =>
+        arg.Length > 0 && !arg.Any(c => char.IsWhiteSpace(c) || c == '"') ? arg : "\"" + arg.Replace("\"", "\\\"") + "\"";
 }

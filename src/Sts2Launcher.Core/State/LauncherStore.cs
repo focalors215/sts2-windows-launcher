@@ -60,6 +60,7 @@ public sealed class LauncherStore
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToList();
             profile.LaunchArguments ??= "";
+            profile.RenderingDriver ??= "vulkan";
         }
         if (state.Profiles.Count == 0)
         {

@@ -179,22 +179,34 @@ public sealed class MainViewModel : ObservableObject
             SelectedProfile.LaunchArguments = value ?? "";
             _service.Save();
             Raise();
+            Raise(nameof(CommandPreview));
         }
     }
 
-    public bool LaunchThroughSteam
+    public IReadOnlyList<Choice<string>> RenderingDrivers { get; } =
+    [
+        new("vulkan", "Vulkan（默认）"),
+        new("d3d12", "Direct3D 12"),
+        new("opengl3", "OpenGL（兼容模式）"),
+        new("", "不指定，由游戏决定"),
+    ];
+
+    public Choice<string>? RenderingDriver
     {
-        get => SelectedProfile?.LaunchThroughSteam ?? true;
+        get => RenderingDrivers.FirstOrDefault(d => d.Value == (SelectedProfile?.RenderingDriver ?? "vulkan")) ?? RenderingDrivers[0];
         set
         {
-            if (SelectedProfile == null || SelectedProfile.LaunchThroughSteam == value) return;
-            SelectedProfile.LaunchThroughSteam = value;
+            if (SelectedProfile == null || value == null || SelectedProfile.RenderingDriver == value.Value) return;
+            SelectedProfile.RenderingDriver = value.Value;
             _service.Save();
             Raise();
+            Raise(nameof(CommandPreview));
         }
     }
 
-    public bool CanChooseSteamLaunch => ProfileGame?.Source == GameSource.Steam;
+    /// <summary>The exact command line the launch button will run.</summary>
+    public string CommandPreview =>
+        SelectedProfile != null && ProfileGame is { } game ? GameLauncher.CommandLine(SelectedProfile, game) : "（还没有选择游戏）";
 
     public string ProfileSummary
     {
@@ -544,8 +556,8 @@ public sealed class MainViewModel : ObservableObject
     {
         Raise(nameof(ProfileGame));
         Raise(nameof(LaunchArguments));
-        Raise(nameof(LaunchThroughSteam));
-        Raise(nameof(CanChooseSteamLaunch));
+        Raise(nameof(RenderingDriver));
+        Raise(nameof(CommandPreview));
         Raise(nameof(ProfileSummary));
     }
 

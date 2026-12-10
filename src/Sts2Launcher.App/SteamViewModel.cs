@@ -49,7 +49,7 @@ public sealed class SteamViewModel : ObservableObject
         CompareCommand = new RelayCommand(Compare, () => !IsWorking && IsLoggedOn);
         PullCommand = new RelayCommand(() => Sync(pull: true), () => !IsWorking && IsLoggedOn);
         PushCommand = new RelayCommand(() => Sync(pull: false), () => !IsWorking && IsLoggedOn);
-        OpenSaveFolderCommand = new RelayCommand(OpenSaveFolder, () => IsLoggedOn);
+        OpenSaveFolderCommand = new RelayCommand(OpenSaveFolder);
         OpenBackupFolderCommand = new RelayCommand(OpenBackupFolder, () => IsLoggedOn);
 
         if (_steam.HasSavedLogin) _ = Resume();
@@ -127,7 +127,7 @@ public sealed class SteamViewModel : ObservableObject
         private set => Set(ref _cloudSummary, value);
     }
 
-    public string SaveFolder => IsLoggedOn ? _steam.SaveFolder() : "";
+    public string SaveFolder => SteamService.SaveFolder();
 
     private async Task Resume()
     {
@@ -276,7 +276,7 @@ public sealed class SteamViewModel : ObservableObject
 
     private void OpenSaveFolder()
     {
-        string folder = _steam.SaveFolder();
+        string folder = SteamService.SaveFolder();
         Directory.CreateDirectory(folder);
         Dialogs.OpenFolder(folder);
     }

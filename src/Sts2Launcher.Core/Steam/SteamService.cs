@@ -60,15 +60,13 @@ public sealed class SteamService(LauncherPaths paths, ISecretProtector protector
 
     public WorkshopClient Workshop(Mods.ModLibrary library, Mods.ModSourceStore sources) => new(RequireSession(), paths, library, sources);
 
-    /// <summary>The game's save folder for the signed-in account: %APPDATA%\SlayTheSpire2\steam\&lt;SteamID64&gt;.</summary>
-    public string SaveFolder()
-    {
-        ulong id = SteamId64 ?? throw new SteamLoginException("还没有登录 Steam。");
-        return SaveFolderFor(GameSettingsFile.DefaultUserDataDir(), id);
-    }
+    /// <summary>
+    /// Where the game keeps saves when started with --force-steam off (how the launcher always starts it):
+    /// %APPDATA%\SlayTheSpire2\default\1. Cloud saves are pulled into and pushed from here.
+    /// </summary>
+    public static string SaveFolder() => OfflineSaveFolder(GameSettingsFile.DefaultUserDataDir());
 
-    public static string SaveFolderFor(string userDataDir, ulong steamId64) =>
-        Path.Combine(userDataDir, "steam", steamId64.ToString(System.Globalization.CultureInfo.InvariantCulture));
+    public static string OfflineSaveFolder(string userDataDir) => Path.Combine(userDataDir, "default", "1");
 
     public CloudSync CloudSync(bool includeSettings)
     {

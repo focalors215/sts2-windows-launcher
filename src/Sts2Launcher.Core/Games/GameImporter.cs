@@ -38,7 +38,6 @@ public sealed class GameImporter
         string full = Path.GetFullPath(directory);
         if (!FileUtil.IsWithin(_paths.GamesDir, full)) throw new GameImportException("下载目录不在启动器的游戏文件夹里。");
         var inspection = RequireValid(full);
-        File.WriteAllText(Path.Combine(full, "steam_appid.txt"), GameConstants.SteamAppId.ToString(CultureInfo.InvariantCulture));
         return NewRecord(inspection, GameSource.Downloaded, name ?? $"下载 {inspection.DisplayVersion}", branch);
     }
 
@@ -60,7 +59,6 @@ public sealed class GameImporter
             Directory.CreateDirectory(_paths.GamesDir);
             Directory.Move(root, destination);
             // Lets Steamworks initialise for a copy outside Steam's library instead of relaunching the Steam copy.
-            File.WriteAllText(Path.Combine(destination, "steam_appid.txt"), GameConstants.SteamAppId.ToString(CultureInfo.InvariantCulture));
 
             var record = NewRecord(inspection with { Directory = destination }, GameSource.Imported,
                 name ?? $"导入 {inspection.DisplayVersion}", inspection.Branch);
