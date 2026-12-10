@@ -4,6 +4,10 @@
 
 > 非官方项目，与 Mega Crit 无关。你需要自己拥有正版游戏。
 
+## 下载
+
+到 [Releases](https://github.com/focalors215/sts2-windows-launcher/releases) 下载最新的 `Sts2Launcher-*-win-x64.zip`，解压后运行 `Sts2Launcher.exe`。自带 .NET 运行库，不需要另外安装。
+
 ## 当前功能（第一至五阶段）
 
 - **游戏版本**：自动查找 Steam 版；添加已有的游戏文件夹；把电脑版游戏压缩包导入为独立副本，多个版本可以并存。会识别并拒绝安卓专用的游戏包。
@@ -54,7 +58,7 @@ dotnet run --project src/Sts2Launcher.App
 dotnet publish src/Sts2Launcher.App -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o publish
 ```
 
-推送到 GitHub 后，Actions 会在 Windows 上自动构建、测试，并上传 `Sts2Launcher.exe`。
+推送到 GitHub 后，Actions 会在 Windows 上自动构建、测试，并上传 `Sts2Launcher.exe`。推送 `v*` 标签（例如 `v0.5.0`）会自动发布 Release；说明文字取自 `release-notes/<标签>.md`。
 
 ### 游戏内 MOD
 
