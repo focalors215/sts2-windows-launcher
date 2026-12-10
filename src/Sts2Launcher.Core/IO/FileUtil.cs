@@ -55,14 +55,25 @@ public static class FileUtil
             info.Delete();
             return;
         }
-        foreach (var file in info.EnumerateFiles())
+        // List everything and remove the links first: once its target is gone, a link to a folder no longer counts
+        // as a folder, and would be left behind.
+        var entries = info.GetFileSystemInfos();
+        var links = entries.Where(e => e.LinkTarget != null).ToList();
+        foreach (var link in links)
         {
-            file.Attributes = FileAttributes.Normal;
-            file.Delete();
+            link.Delete();
         }
-        foreach (var dir in info.EnumerateDirectories())
+        foreach (var entry in entries.Except(links))
         {
-            DeleteDirectory(dir.FullName);
+            if (entry is DirectoryInfo dir)
+            {
+                DeleteDirectory(dir.FullName);
+            }
+            else
+            {
+                entry.Attributes = FileAttributes.Normal;
+                entry.Delete();
+            }
         }
         info.Delete();
     }

@@ -107,7 +107,7 @@ public sealed class LauncherService
             GameId = copyFrom?.GameId ?? State.Games.FirstOrDefault()?.Id,
             EnabledMods = copyFrom?.EnabledMods.ToList() ?? [],
             LaunchArguments = copyFrom?.LaunchArguments ?? "",
-            RenderingDriver = copyFrom?.RenderingDriver ?? "vulkan",
+            RenderingDriver = copyFrom?.RenderingDriver ?? GamePlatform.Current.DefaultRenderingDriver,
             // A copy keeps the choice but starts its own isolated saves empty; it never shares another profile's.
             IsolatedSaves = copyFrom?.IsolatedSaves ?? false,
         };

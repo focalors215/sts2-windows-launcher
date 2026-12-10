@@ -70,8 +70,16 @@ public sealed class SteamLibraryLocator
         return folders;
     }
 
+    /// <summary>Where Steam for Mac keeps its data, below the user's home folder.</summary>
+    internal static string MacSteamRoot(string home) => Path.Combine(home, "Library", "Application Support", "Steam");
+
     private static string? DefaultSteamRoot()
     {
+        if (GamePlatform.Current.IsMac)
+        {
+            string mac = MacSteamRoot(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+            return Directory.Exists(mac) ? mac : null;
+        }
         if (OperatingSystem.IsWindows())
         {
             try

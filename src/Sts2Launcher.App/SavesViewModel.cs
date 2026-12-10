@@ -1,7 +1,6 @@
 using System.IO;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
-using System.Windows;
 using Sts2Launcher.Core;
 using Sts2Launcher.Core.Launch;
 using Sts2Launcher.Core.Saves;
@@ -336,7 +335,7 @@ public sealed class SavesViewModel : TaskViewModel
     private void SetPassword()
     {
         string? password = SettingsDialogs.AskSecret("WebDAV 密码", "密码",
-            "坚果云等服务请填写在网页上生成的“应用密码”，不是登录密码。密码用 Windows 账户加密保存在本机。");
+            $"坚果云等服务请填写在网页上生成的“应用密码”，不是登录密码。密码用 {GamePlatform.Current.SecretStoreName}加密保存在本机。");
         if (password == null) return;
         _webDav.SavePassword(password);
         Raise(nameof(PasswordStatus));
@@ -440,11 +439,10 @@ public sealed class SavesViewModel : TaskViewModel
                     Log("启动前 WebDAV 下载：" + result);
                     return;
                 }
-                var answer = MessageBox.Show(Application.Current.MainWindow,
-                    "本地和 WebDAV 上都改过一些存档。\n\n是：用 WebDAV 上的存档（本地会先保存快照）\n否：保留本地存档，直接启动\n取消：不启动",
-                    "杀戮尖塔 2 启动器", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
-                if (answer == MessageBoxResult.Yes) Log("启动前 WebDAV 下载：" + await RunSync(pull: true, force: true, ct, profile));
-                else launch = answer == MessageBoxResult.No;
+                bool? answer = Dialogs.YesNoCancel(
+                    "本地和 WebDAV 上都改过一些存档。\n\n是：用 WebDAV 上的存档（本地会先保存快照）\n否：保留本地存档，直接启动\n取消：不启动");
+                if (answer == true) Log("启动前 WebDAV 下载：" + await RunSync(pull: true, force: true, ct, profile));
+                else launch = answer == false;
             }
             catch (Exception ex) when (ex is WebDavException or IOException or InvalidOperationException)
             {
@@ -466,7 +464,7 @@ public sealed class SavesViewModel : TaskViewModel
             for (int i = 0; i < 60 && game == null; i++)
             {
                 await Task.Delay(1000);
-                game = Process.GetProcessesByName(GameConstants.ProcessName).FirstOrDefault();
+                game = GameProcess.Find();
             }
             if (game == null) return;
             using (game)

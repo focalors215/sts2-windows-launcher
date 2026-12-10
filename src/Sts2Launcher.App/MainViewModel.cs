@@ -1,7 +1,6 @@
 using Sts2Launcher.Core.Updates;
 using System.IO;
 using System.Collections.ObjectModel;
-using System.Windows;
 using Sts2Launcher.Core;
 using Sts2Launcher.Core.Games;
 using Sts2Launcher.Core.Launch;
@@ -342,16 +341,11 @@ public sealed class MainViewModel : ObservableObject
     }
 
     public IReadOnlyList<Choice<string>> RenderingDrivers { get; } =
-    [
-        new("vulkan", "Vulkan（默认）"),
-        new("d3d12", "Direct3D 12"),
-        new("opengl3", "OpenGL（兼容模式）"),
-        new("", "不指定，由游戏决定"),
-    ];
+        GamePlatform.Current.RenderingDrivers.Select(d => new Choice<string>(d.Value, d.Label)).ToList();
 
     public Choice<string>? RenderingDriver
     {
-        get => RenderingDrivers.FirstOrDefault(d => d.Value == (SelectedProfile?.RenderingDriver ?? "vulkan")) ?? RenderingDrivers[0];
+        get => RenderingDrivers.FirstOrDefault(d => d.Value == (SelectedProfile?.RenderingDriver ?? GamePlatform.Current.DefaultRenderingDriver)) ?? RenderingDrivers[0];
         set
         {
             if (SelectedProfile == null || value == null || SelectedProfile.RenderingDriver == value.Value) return;
@@ -523,7 +517,7 @@ public sealed class MainViewModel : ObservableObject
 
     private void AddFolder()
     {
-        string? folder = Dialogs.PickFolder("选择游戏文件夹（包含 SlayTheSpire2.exe）");
+        string? folder = Dialogs.PickFolder($"选择游戏文件夹（包含 {(GamePlatform.Current.IsMac ? GameConstants.MacAppName : GameConstants.ExeName)}）");
         if (folder == null) return;
         try
         {
@@ -545,7 +539,7 @@ public sealed class MainViewModel : ObservableObject
         await RunBusy("正在解压游戏…", () =>
         {
             var record = _service.Games.ImportZip(zip, progress: progress);
-            Application.Current.Dispatcher.Invoke(() =>
+            Dialogs.OnUiThread(() =>
             {
                 _service.AddGame(record);
                 ReloadGames();
@@ -570,11 +564,10 @@ public sealed class MainViewModel : ObservableObject
         bool deleteFiles = false;
         if (game.Source is GameSource.Imported or GameSource.Downloaded)
         {
-            var answer = MessageBox.Show(Application.Current.MainWindow!,
-                $"从列表移除“{game.Name}”。\n\n同时删除启动器导入的游戏文件吗？\n{game.Directory}\n\n是：删除文件　否：只从列表移除",
-                "杀戮尖塔 2 启动器", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
-            if (answer == MessageBoxResult.Cancel) return;
-            deleteFiles = answer == MessageBoxResult.Yes;
+            bool? answer = Dialogs.YesNoCancel(
+                $"从列表移除“{game.Name}”。\n\n同时删除启动器导入的游戏文件吗？\n{game.Directory}\n\n是：删除文件　否：只从列表移除");
+            if (answer == null) return;
+            deleteFiles = answer.Value;
         }
         else if (!Dialogs.Confirm($"从列表移除“{game.Name}”？\n文件不会被删除。"))
         {

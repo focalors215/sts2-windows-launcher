@@ -1,6 +1,5 @@
 using System.IO;
 using System.Collections.ObjectModel;
-using System.Diagnostics;
 using System.Text;
 using Sts2Launcher.Core;
 using Sts2Launcher.Core.Llm;
@@ -153,7 +152,7 @@ public sealed class LogsViewModel : TaskViewModel
     private void OpenFile()
     {
         if (Selected is not { } entry || !File.Exists(entry.FullPath)) return;
-        Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{entry.FullPath}\"") { UseShellExecute = false })?.Dispose();
+        Dialogs.RevealFile(entry.FullPath);
     }
 
     private void ConfigureAi()

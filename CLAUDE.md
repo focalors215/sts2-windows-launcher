@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-A native Windows (WPF, .NET 10) launcher for Slay the Spire 2. It reimplements the Android launcher [ModinMobileSTS/Sts2MobileLauncher](https://github.com/ModinMobileSTS/Sts2MobileLauncher) feature by feature; a local clone usually sits next to this repo at `../Sts2MobileLauncher` and is the reference for behaviour and file formats. User-facing text (UI, error messages, README) is Simplified Chinese; code and comments are English.
+A native Windows (WPF) and macOS (Avalonia) launcher for Slay the Spire 2, on .NET 10. It reimplements the Android launcher [ModinMobileSTS/Sts2MobileLauncher](https://github.com/ModinMobileSTS/Sts2MobileLauncher) feature by feature; a local clone usually sits next to this repo at `../Sts2MobileLauncher` and is the reference for behaviour and file formats. User-facing text (UI, error messages, README) is Simplified Chinese; code and comments are English.
 
 ## Commands
 
@@ -15,24 +15,36 @@ dotnet test tests/Sts2Launcher.Core.Tests --filter "FullyQualifiedName~WebDavTes
 dotnet test tests/Sts2Launcher.Core.Tests --filter ToolsListSearchAndRead             # one test
 dotnet run --project src/Sts2Launcher.App                                            # Windows only
 dotnet publish src/Sts2Launcher.App -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o publish
+dotnet run --project src/Sts2Launcher.Mac                                            # macOS UI
+mac/build-app.sh arm64                                                               # or x64; .app + zip in publish/
 ```
 
 - `Directory.Build.props` sets `TreatWarningsAsErrors`, nullable and latest C#. xUnit analyzer warnings (e.g. use `Assert.DoesNotContain` rather than `Assert.False(x.Any(...))`) and obsolete APIs (e.g. `Uri.EscapeUriString`) break the build.
-- The repo is public; `.github/workflows/release.yml` publishes a Release for `v*` tags using `release-notes/<tag>.md`.
-- CI (`.github/workflows/build.yml`, windows-latest) builds, tests and uploads the single-file `Sts2Launcher.exe` artifact on every push to `main`.
+- The repo is public; `.github/workflows/release.yml` publishes a Release for `v*` tags using `release-notes/<tag>.md` (Windows zip only).
+- CI (`.github/workflows/build.yml`) runs on every push to `main`: a windows-latest job uploads the single-file `Sts2Launcher.exe`, a macos-latest job tests and uploads the arm64 and x64 app zips (it is also the only place the real Keychain test runs).
 - When developing on non-Windows: Core and tests build and run anywhere; the App (`net10.0-windows`, WPF) can at best compile, so XAML binding mistakes only surface at runtime on Windows. Bindings to read-only properties must be `Mode=OneWay` (`ProgressBar.Value`, `TextBox.Text`, `Run.Text` and `SelectedItem` default to two-way and crash at startup otherwise).
 
 ## Architecture
 
-Three projects:
+Four projects:
 
 - `src/Sts2Launcher.Core`: all logic, no UI. Internals are visible to the tests.
 - `src/Sts2Launcher.App`: WPF MVVM shell. AssemblyName is `Sts2Launcher`.
+- `src/Sts2Launcher.Mac`: Avalonia shell for macOS (compiled bindings). It compiles the App's `ObservableObject.cs` and `*ViewModel.cs` by link.
 - `tests/Sts2Launcher.Core.Tests`: xUnit. Tests use temp dirs with fake games and MODs (`TestFiles.cs`) and fake `HttpMessageHandler`s for network code (e.g. the in-memory `FakeDav` WebDAV server). They never touch real Steam, the network or real game files.
+
+### Windows and macOS
+
+- Core never checks the OS to decide game behaviour; it asks `GamePlatform.Current` (`Platform/GamePlatform.cs`): depot ID, process names, rendering drivers, user-facing platform names. Tests default to Windows (`TestPlatform.cs`) and switch with `using GamePlatform.Use(GamePlatform.MacOS)`.
+- `Games/GameLayout.cs` is the only place that knows where files sit in a game folder (flat Windows folder, or `SlayTheSpire2.app`). On macOS the game loads MODs from `Contents/MacOS/mods`, and writing there can need the "App Management" permission.
+- Archive extraction and downloads must keep executable bits and symlinks (`IO/UnixFiles.cs`, which refuses links that leave the root).
+- macOS secrets: `IO/KeychainProtector` (AES-GCM, key held in the login Keychain).
+- Shared view models must not use WPF or Avalonia types. Anything UI-specific goes through classes that each head implements with the same signatures: `Dialogs`, `SteamDialogs`, `SettingsDialogs`, `NxmProtocol`, `RelayCommand`. A UI change usually needs both `MainWindow.xaml` and `MainWindow.axaml`.
+- The macOS build has not been run on a real Mac with the real game; the executable name and `data_sts2_*` folder are read from the bundle rather than assumed.
 
 ### Core
 
-- `LauncherService` is the facade the UI uses for games, profiles, the MOD library and launching. It owns `LauncherState`, persisted by `LauncherStore` to `launcher.json`. `LauncherPaths` decides the data root: `%LOCALAPPDATA%\Sts2Launcher`, or `data\` next to the exe when `portable.txt` exists.
+- `LauncherService` is the facade the UI uses for games, profiles, the MOD library and launching. It owns `LauncherState`, persisted by `LauncherStore` to `launcher.json`. `LauncherPaths` decides the data root: `%LOCALAPPDATA%\Sts2Launcher` (macOS `~/Library/Application Support/Sts2Launcher`), or `data` next to the exe / `.app` when `portable.txt` exists.
 - **Launch flow** (`Launch/`):
   1. `ProfileValidator` checks the profile.
   2. `ModDeployer` rebuilds `mods\_sts2launcher\` in the game folder. Hand-installed MODs in `mods\` are never touched.
@@ -41,7 +53,7 @@ Three projects:
 - **Steam** (`Steam/`, SteamKit2):
   - `SteamSession` talks to Steam's servers directly, never the Steam client. `SteamService` wraps it.
   - `GameDownloader.FetchDepotAsync` downloads depots. The game uses it, and so does the workshop (`WorkshopClient`).
-  - Account credentials go through `ISecretProtector` (DPAPI on Windows).
+  - Account credentials go through `ISecretProtector` (DPAPI on Windows, Keychain on macOS).
 - **Sync engine** (`Steam/Cloud/CloudSync.cs`) is shared by Steam Cloud and WebDAV:
   - Anything implementing `ICloudRemote` can be synced.
   - A per-file SHA-1 baseline from the last sync tells which side changed. A file changed on both sides raises `CloudConflictException` unless the call is forced.

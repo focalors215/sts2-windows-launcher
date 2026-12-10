@@ -1,3 +1,4 @@
+using Sts2Launcher.Core.Games;
 using Sts2Launcher.Core.IO;
 using Sts2Launcher.Core.Mods;
 
@@ -12,7 +13,7 @@ public static class ModDeployer
     public const string ManagedDirName = "_sts2launcher";
     public const string MarkerFileName = ".sts2launcher-managed";
 
-    public static string ModsDir(string gameDir) => Path.Combine(gameDir, GameConstants.ModsDirName);
+    public static string ModsDir(string gameDir) => GameLayout.Of(gameDir).ModsDir;
     public static string ManagedDir(string gameDir) => Path.Combine(ModsDir(gameDir), ManagedDirName);
 
     /// <summary>MODs in the game's mods folder that the launcher did not put there.</summary>
@@ -30,7 +31,21 @@ public static class ModDeployer
     /// <summary>Replaces the launcher's subfolder with exactly the given MODs, prefixed so folder order follows load order.</summary>
     public static void Deploy(string gameDir, IReadOnlyList<InstalledMod> mods)
     {
-        string managed = ManagedDir(gameDir);
+        try
+        {
+            Rebuild(ManagedDir(gameDir), mods);
+        }
+        catch (UnauthorizedAccessException exception) when (GamePlatform.Current.IsMac)
+        {
+            // macOS 13 and later stop one app from changing another app's bundle until the user allows it.
+            throw new InvalidOperationException(
+                "macOS 不允许启动器往游戏里放 MOD。请打开“系统设置 → 隐私与安全性 → App 管理”，打开本启动器的开关，然后重新启动启动器。\n\n"
+                + exception.Message, exception);
+        }
+    }
+
+    private static void Rebuild(string managed, IReadOnlyList<InstalledMod> mods)
+    {
         if (Directory.Exists(managed))
         {
             if (!File.Exists(Path.Combine(managed, MarkerFileName)))

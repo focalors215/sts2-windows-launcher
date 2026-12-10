@@ -31,6 +31,7 @@ public static class SafeZip
         Directory.CreateDirectory(destination);
         string root = Path.GetFullPath(destination);
         long done = 0;
+        var links = new List<(string Path, ZipArchiveEntry Entry)>();
         foreach (var entry in archive.Entries)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -55,9 +56,23 @@ public static class SafeZip
                 throw new InvalidDataException($"不支持加密的压缩包条目：{entry.FullName}");
             }
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            if (UnixFiles.IsLink(entry))
+            {
+                links.Add((target, entry));
+                continue;
+            }
             entry.ExtractToFile(target, overwrite: false);
+            if (UnixFiles.IsExecutable(entry)) UnixFiles.MakeExecutable(target);
             done += entry.Length;
             if (total > 0) progress?.Report((double)done / total);
+        }
+        // Links come last, so no file is ever written through one.
+        foreach (var (path, entry) in links)
+        {
+            if (!UnixFiles.TryCreateLink(root, path, UnixFiles.ReadLinkTarget(entry)))
+            {
+                throw new InvalidDataException($"压缩包包含不安全的链接：{entry.FullName}");
+            }
         }
         progress?.Report(1);
     }

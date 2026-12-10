@@ -1,6 +1,5 @@
 using System.Collections.ObjectModel;
 using System.IO;
-using System.Windows;
 using Sts2Launcher.Core;
 using Sts2Launcher.Core.State;
 using Sts2Launcher.Core.Steam;
@@ -33,7 +32,7 @@ public sealed class SteamViewModel : ObservableObject
         _steam = steam;
         _gameAdded = gameAdded;
         _log = log;
-        _steam.StateChanged += message => Application.Current.Dispatcher.InvokeAsync(() =>
+        _steam.StateChanged += message => Dialogs.PostToUiThread(() =>
         {
             _log(message);
             RefreshStatus();
@@ -154,7 +153,7 @@ public sealed class SteamViewModel : ObservableObject
         if (credentials is not { } c) return;
         await Work("正在登录 Steam…", async ct =>
         {
-            var guard = new SteamDialogs.GuardPrompt(text => Application.Current.Dispatcher.InvokeAsync(() => WorkText = text));
+            var guard = new SteamDialogs.GuardPrompt(text => Dialogs.PostToUiThread(() => WorkText = text));
             await _steam.LogOnWithPasswordAsync(c.Account, c.Password, guard, ct);
             _log($"已登录 Steam：{_steam.AccountName}");
         });
@@ -337,6 +336,6 @@ public sealed class SteamViewModel : ObservableObject
             : _steam.HasSavedLogin ? $"未连接（已保存 {_steam.SavedAccountName} 的登录，可重新连接）" : "未登录";
         Raise(nameof(IsLoggedOn));
         Raise(nameof(SaveFolder));
-        System.Windows.Input.CommandManager.InvalidateRequerySuggested();
+        Dialogs.RefreshCommands();
     }
 }
