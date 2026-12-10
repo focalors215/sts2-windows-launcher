@@ -60,24 +60,15 @@ public sealed class SteamService(LauncherPaths paths, ISecretProtector protector
 
     public WorkshopClient Workshop(Mods.ModLibrary library, Mods.ModSourceStore sources) => new(RequireSession(), paths, library, sources);
 
-    /// <summary>
-    /// Where the game keeps saves when started with --force-steam off (how the launcher always starts it):
-    /// %APPDATA%\SlayTheSpire2\default\1. Cloud saves are pulled into and pushed from here.
-    /// </summary>
-    public static string SaveFolder() => OfflineSaveFolder(GameSettingsFile.DefaultUserDataDir());
-
-    public static string OfflineSaveFolder(string userDataDir) => Path.Combine(userDataDir, "default", "1");
-
-    /// <summary>Snapshots of the offline save folder, kept in the launcher's data folder.</summary>
-    public static Saves.SaveSnapshots Snapshots(LauncherPaths paths) => new(SaveFolder(), Path.Combine(paths.DataRoot, "snapshots"));
-
-    public CloudSync CloudSync(bool includeSettings)
+    /// <summary>A sync between the Steam account's cloud saves and the given set of local saves.</summary>
+    public CloudSync CloudSync(bool includeSettings, Saves.SaveTarget saves)
     {
         var session = RequireSession();
         ulong id = SteamId64!.Value;
-        string state = Path.Combine(paths.DataRoot, "steam", "cloud", id.ToString(System.Globalization.CultureInfo.InvariantCulture));
-        var snapshots = Snapshots(paths);
-        return new CloudSync(new SteamCloudRemote(session, includeSettings), SaveFolder(), state, includeSettings,
+        string state = Path.Combine(paths.DataRoot, "steam", "cloud",
+            id.ToString(System.Globalization.CultureInfo.InvariantCulture) + saves.StateSuffix);
+        var snapshots = saves.Snapshots();
+        return new CloudSync(new SteamCloudRemote(session, includeSettings), saves.Folder, state, includeSettings,
             () => snapshots.Create("before-steam-pull")?.FilePath);
     }
 

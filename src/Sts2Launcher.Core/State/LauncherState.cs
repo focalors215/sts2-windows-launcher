@@ -50,6 +50,9 @@ public sealed class LaunchProfile
 
     /// <summary>Godot rendering driver passed as --rendering-driver; empty lets the game decide.</summary>
     public string RenderingDriver { get; set; } = "vulkan";
+
+    /// <summary>Use its own saves, progress and game settings instead of the shared ones (see Saves.SaveSlots).</summary>
+    public bool IsolatedSaves { get; set; }
 }
 
 public sealed class LauncherState

@@ -58,6 +58,9 @@
                         <TextBlock Text="渲染方式" Margin="0,4,0,4" />
                         <ComboBox ItemsSource="{Binding RenderingDrivers}" SelectedItem="{Binding RenderingDriver}" Margin="0,0,0,8" />
 
+                        <CheckBox Content="独立存档（这个配置用自己的存档、进度和游戏设置）" IsChecked="{Binding IsolatedSaves}" Margin="0,4,0,2" />
+                        <TextBlock Style="{StaticResource Hint}" Text="启动时启动器会把这个配置的存档换进游戏的存档文件夹，其他配置的存档放在旁边的 sts2launcher-profiles 文件夹里，互不影响。第一次使用是新存档，沿用当前的游戏设置。" />
+
                         <TextBlock Text="额外启动参数（可选）" Margin="0,4,0,4" />
                         <TextBox Text="{Binding LaunchArguments, UpdateSourceTrigger=PropertyChanged, Delay=400}" Margin="0,0,0,8" />
 
@@ -386,7 +389,7 @@
                                 <TextBlock Style="{StaticResource SectionTitle}" Text="云存档" />
                                 <TextBlock Style="{StaticResource Hint}"
                                            Text="同步前会比较两边的改动：只有一边改过就直接同步；两边都改过会先问你。下载云存档前，本地存档会先打包备份。" />
-                                <TextBlock Text="本地存档文件夹（启动器启动游戏时用的离线存档）：" Margin="0,0,0,2" />
+                                <TextBlock Text="{Binding SaveLabel, Mode=OneWay}" TextWrapping="Wrap" Margin="0,0,0,2" />
                                 <TextBox Text="{Binding SaveFolder, Mode=OneWay}" IsReadOnly="True" Margin="0,0,0,6" />
                                 <CheckBox Content="同时同步游戏设置（settings.save）" IsChecked="{Binding IncludeSettings}" Margin="0,0,0,6" />
                                 <WrapPanel>
@@ -438,6 +441,7 @@
                                 <TextBlock Style="{StaticResource SectionTitle}" Text="存档快照" />
                                 <TextBlock Style="{StaticResource Hint}"
                                            Text="快照是整个存档文件夹的完整备份。下载云存档或 WebDAV 存档前、恢复快照前会自动拍一个。恢复时会先检查快照是否完整，不完整就不会动你的存档。" />
+                                <TextBlock Text="{Binding SaveLabel, Mode=OneWay}" TextWrapping="Wrap" Margin="0,0,0,2" />
                                 <TextBox Text="{Binding SaveFolder, Mode=OneWay}" IsReadOnly="True" Margin="0,0,0,6" />
                                 <WrapPanel>
                                     <Button Content="立即拍快照" Command="{Binding TakeSnapshotCommand}" />

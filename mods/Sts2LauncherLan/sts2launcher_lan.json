@@ -3,7 +3,7 @@
   "name": "局域网联机（启动器）",
   "author": "Sts2WindowsLauncher",
   "description": "不用 Steam 也能联机：开房后显示本机局域网地址；加入时输入房主的 IP 和端口。房主不装这个 MOD 也能开房。",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "has_pck": false,
   "has_dll": true,
   "affects_gameplay": false

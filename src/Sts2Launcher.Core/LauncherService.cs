@@ -1,6 +1,7 @@
 using Sts2Launcher.Core.Games;
 using Sts2Launcher.Core.Launch;
 using Sts2Launcher.Core.Mods;
+using Sts2Launcher.Core.Saves;
 using Sts2Launcher.Core.State;
 
 namespace Sts2Launcher.Core;
@@ -20,7 +21,8 @@ public sealed class LauncherService
         Games = new GameImporter(paths);
         Mods = new ModLibrary(paths);
         ModSources = new ModSourceStore(Path.Combine(paths.DataRoot, "mod-sources.json"));
-        Launcher = new GameLauncher(Mods, environment);
+        _environment = environment ?? new SystemLaunchEnvironment();
+        Launcher = new GameLauncher(Mods, _environment);
         CleanStaging();
         BuiltinModsInstalled = BuiltinMods.EnsureInstalled(this);
     }
@@ -106,6 +108,8 @@ public sealed class LauncherService
             EnabledMods = copyFrom?.EnabledMods.ToList() ?? [],
             LaunchArguments = copyFrom?.LaunchArguments ?? "",
             RenderingDriver = copyFrom?.RenderingDriver ?? "vulkan",
+            // A copy keeps the choice but starts its own isolated saves empty; it never shares another profile's.
+            IsolatedSaves = copyFrom?.IsolatedSaves ?? false,
         };
         State.Profiles.Add(profile);
         State.SelectedProfileId = profile.Id;
@@ -155,6 +159,23 @@ public sealed class LauncherService
         var unmanaged = game == null || !Directory.Exists(game.Directory) ? [] : ModDeployer.ListUnmanaged(game.Directory);
         return ProfileValidator.Validate(profile, game, Mods.List(), unmanaged);
     }
+
+    private readonly ILaunchEnvironment _environment;
+
+    public SaveSlots SaveSlots => new(_environment.UserDataDir);
+
+    /// <summary>The saves the given profile uses, wherever they are right now.</summary>
+    public SaveTarget SavesOf(LaunchProfile profile)
+    {
+        string owner = SaveSlots.OwnerOf(profile);
+        string label = profile.IsolatedSaves ? $"“{profile.Name}”的独立存档" : "共用存档";
+        string snapshots = owner == SaveSlots.Shared
+            ? Path.Combine(Paths.DataRoot, "snapshots")
+            : Path.Combine(Paths.DataRoot, "snapshots", "profiles", owner);
+        return new SaveTarget(owner, SaveSlots.FolderFor(owner), label, snapshots);
+    }
+
+    public SaveTarget SelectedSaves() => SavesOf(SelectedProfile);
 
     public LaunchReport Launch(LaunchProfile profile) => Launcher.Launch(profile, State.FindGame(profile.GameId));
 

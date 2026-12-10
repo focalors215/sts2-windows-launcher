@@ -127,7 +127,17 @@ public sealed class SteamViewModel : ObservableObject
         private set => Set(ref _cloudSummary, value);
     }
 
-    public string SaveFolder => SteamService.SaveFolder();
+    public string SaveFolder => _launcher.SelectedSaves().Folder;
+
+    public string SaveLabel => $"当前配置使用{_launcher.SelectedSaves().Label}。云存档会和它比较、同步。";
+
+    public void OnProfileChanged()
+    {
+        CloudFiles.Clear();
+        CloudSummary = "";
+        Raise(nameof(SaveFolder));
+        Raise(nameof(SaveLabel));
+    }
 
     private async Task Resume()
     {
@@ -230,7 +240,7 @@ public sealed class SteamViewModel : ObservableObject
     {
         await Work("正在比较本地和云端存档…", async ct =>
         {
-            var rows = await _steam.CloudSync(IncludeSettings).CompareAsync(ct);
+            var rows = await _steam.CloudSync(IncludeSettings, _launcher.SelectedSaves()).CompareAsync(ct);
             ShowCloud(rows);
         });
     }
@@ -245,7 +255,7 @@ public sealed class SteamViewModel : ObservableObject
         }
         await Work($"正在{verb}…", async ct =>
         {
-            var sync = _steam.CloudSync(IncludeSettings);
+            var sync = _steam.CloudSync(IncludeSettings, _launcher.SelectedSaves());
             var progress = new Progress<string>(text => WorkText = text);
             CloudSyncResult result;
             try
@@ -276,14 +286,14 @@ public sealed class SteamViewModel : ObservableObject
 
     private void OpenSaveFolder()
     {
-        string folder = SteamService.SaveFolder();
+        string folder = _launcher.SelectedSaves().Folder;
         Directory.CreateDirectory(folder);
         Dialogs.OpenFolder(folder);
     }
 
     private void OpenBackupFolder()
     {
-        string folder = _steam.CloudSync(IncludeSettings).BackupDir;
+        string folder = _steam.CloudSync(IncludeSettings, _launcher.SelectedSaves()).BackupDir;
         Directory.CreateDirectory(folder);
         Dialogs.OpenFolder(folder);
     }

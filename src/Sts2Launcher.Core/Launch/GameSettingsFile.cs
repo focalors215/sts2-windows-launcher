@@ -21,6 +21,8 @@ public static class GameSettingsFile
         var options = new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = 3, IgnoreInaccessible = true };
         return Directory.EnumerateFiles(userDataDir, GameConstants.SettingsFileName, options)
             .Where(p => !p.Contains(Path.DirectorySeparatorChar + "modded" + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+            // Parked saves of other profiles get their MOD settings when they are switched in.
+            .Where(p => !p.Contains(Path.DirectorySeparatorChar + Saves.SaveSlots.StoreDirName + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
             .ToList();
     }
 

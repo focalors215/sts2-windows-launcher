@@ -15,16 +15,16 @@ namespace Sts2Launcher.App;
 /// <summary>The saves tab: local snapshots and WebDAV sync, plus the automatic WebDAV sync around launches.</summary>
 public sealed class SavesViewModel : TaskViewModel
 {
-    private readonly SaveSnapshots _snapshots;
+    private readonly LauncherService _service;
     private readonly WebDavService _webDav;
     private WebDavSettings _settings;
     private SaveSnapshot? _selected;
     private string _cloudSummary = "";
     private bool _watching;
 
-    public SavesViewModel(LauncherPaths paths, WebDavService webDav, Action<string> log) : base(log)
+    public SavesViewModel(LauncherService service, WebDavService webDav, Action<string> log) : base(log)
     {
-        _snapshots = SteamService.Snapshots(paths);
+        _service = service;
         _webDav = webDav;
         _settings = webDav.Load();
 
@@ -60,7 +60,25 @@ public sealed class SavesViewModel : TaskViewModel
     public RelayCommand PullCommand { get; }
     public RelayCommand PushCommand { get; }
 
-    public string SaveFolder => _snapshots.SaveFolder;
+    /// <summary>The selected profile's saves; looked up each time because switching profiles or launching moves them.</summary>
+    private SaveTarget Target => _service.SelectedSaves();
+
+    private SaveSnapshots _snapshots => Target.Snapshots();
+
+    public string SaveFolder => Target.Folder;
+
+    public string SaveLabel => $"当前配置使用{Target.Label}。" + (Target.IsShared ? "" : $"WebDAV 上的同步名称是“{WebDavRemote.SanitizeSlot(_settings.Slot)}{Target.RemoteSlotSuffix}”。");
+
+    /// <summary>Call when the selected profile or its save mode changes.</summary>
+    public void OnProfileChanged()
+    {
+        Raise(nameof(SaveFolder));
+        Raise(nameof(SaveLabel));
+        Raise(nameof(RemoteFolderText));
+        CloudFiles.Clear();
+        CloudSummary = "";
+        Refresh();
+    }
 
     public SaveSnapshot? Selected
     {
@@ -144,10 +162,11 @@ public sealed class SavesViewModel : TaskViewModel
             _settings.Slot = value.Trim();
             SaveSettings();
             Raise(nameof(RemoteFolderText));
+            Raise(nameof(SaveLabel));
         }
     }
 
-    public string RemoteFolderText => "服务器上的文件夹：" + WebDavRemote.RootFolder + "/" + WebDavRemote.SanitizeSlot(_settings.Slot) + "/";
+    public string RemoteFolderText => "服务器上的文件夹：" + WebDavRemote.RootFolder + "/" + WebDavRemote.SanitizeSlot(_settings.Slot) + Target.RemoteSlotSuffix + "/";
 
     public bool IncludeSettings
     {
@@ -264,7 +283,7 @@ public sealed class SavesViewModel : TaskViewModel
 
     private Task Compare() => Work("正在比较本地和 WebDAV 上的存档…", async ct =>
     {
-        var (sync, client) = _webDav.Sync(_settings);
+        var (sync, client) = _webDav.Sync(_settings, Target);
         using (client)
         {
             ShowCloud(await sync.CompareAsync(ct));
@@ -293,9 +312,9 @@ public sealed class SavesViewModel : TaskViewModel
     }
 
     /// <summary>Runs one pull or push. Returns null on a conflict (when not forced).</summary>
-    private async Task<CloudSyncResult?> RunSync(bool pull, bool force, CancellationToken ct)
+    private async Task<CloudSyncResult?> RunSync(bool pull, bool force, CancellationToken ct, LaunchProfile? profile = null)
     {
-        var (sync, client) = _webDav.Sync(_settings);
+        var (sync, client) = _webDav.Sync(_settings, profile == null ? Target : _service.SavesOf(profile));
         using (client)
         {
             var progress = new Progress<string>(text => WorkText = text);
@@ -331,7 +350,7 @@ public sealed class SavesViewModel : TaskViewModel
     // ----- Automatic sync around launches -----
 
     /// <summary>Before a launch: pulls when the mode asks for it. Returns false if the user chose not to launch.</summary>
-    public async Task<bool> BeforeLaunchAsync()
+    public async Task<bool> BeforeLaunchAsync(LaunchProfile profile)
     {
         if (_settings.Mode is not (WebDavMode.PullOnLaunch or WebDavMode.FullAuto) || !_webDav.IsConfigured(_settings)) return true;
         if (new SystemLaunchEnvironment().IsGameRunning()) return true;
@@ -340,7 +359,7 @@ public sealed class SavesViewModel : TaskViewModel
         {
             try
             {
-                var result = await RunSync(pull: true, force: false, ct);
+                var result = await RunSync(pull: true, force: false, ct, profile);
                 if (result != null)
                 {
                     Log("启动前 WebDAV 下载：" + result);
@@ -349,7 +368,7 @@ public sealed class SavesViewModel : TaskViewModel
                 var answer = MessageBox.Show(Application.Current.MainWindow,
                     "本地和 WebDAV 上都改过一些存档。\n\n是：用 WebDAV 上的存档（本地会先保存快照）\n否：保留本地存档，直接启动\n取消：不启动",
                     "杀戮尖塔 2 启动器", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
-                if (answer == MessageBoxResult.Yes) Log("启动前 WebDAV 下载：" + await RunSync(pull: true, force: true, ct));
+                if (answer == MessageBoxResult.Yes) Log("启动前 WebDAV 下载：" + await RunSync(pull: true, force: true, ct, profile));
                 else launch = answer == MessageBoxResult.No;
             }
             catch (Exception ex) when (ex is WebDavException or IOException or InvalidOperationException)
@@ -362,7 +381,7 @@ public sealed class SavesViewModel : TaskViewModel
     }
 
     /// <summary>After a launch in full-auto mode: waits for the game to exit, then uploads.</summary>
-    public async void AfterLaunch()
+    public async void AfterLaunch(LaunchProfile profile)
     {
         if (_settings.Mode != WebDavMode.FullAuto || !_webDav.IsConfigured(_settings) || _watching) return;
         _watching = true;
@@ -383,7 +402,7 @@ public sealed class SavesViewModel : TaskViewModel
             await Task.Delay(3000);
             await Work("游戏已退出，正在上传存档到 WebDAV…", async ct =>
             {
-                var result = await RunSync(pull: false, force: false, ct);
+                var result = await RunSync(pull: false, force: false, ct, profile);
                 Log(result == null
                     ? "自动上传没有完成：本地和 WebDAV 上都改过一些文件。请到“存档”页手动选择保留哪一边。"
                     : "退出游戏后自动上传：" + result);

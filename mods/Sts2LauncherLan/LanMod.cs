@@ -14,6 +14,10 @@ using HarmonyLib;
 using MegaCrit.Sts2.Core.Helpers;
 using MegaCrit.Sts2.Core.Modding;
 using MegaCrit.Sts2.Core.Multiplayer.Connection;
+using MegaCrit.Sts2.Core.Multiplayer.Game;
+using MegaCrit.Sts2.Core.Platform.Null;
+using MegaCrit.Sts2.Core.Runs;
+using MegaCrit.Sts2.Core.Saves.Managers;
 using MegaCrit.Sts2.Core.Nodes.CommonUi;
 using MegaCrit.Sts2.Core.Nodes.Screens.MainMenu;
 using MegaCrit.Sts2.Core.Platform.Steam;
@@ -39,10 +43,12 @@ public static class LanMod
         Patch(harmony, typeof(NJoinFriendScreen), "RefreshButtonClicked", prefix: nameof(RefreshButtonPrefix));
         Patch(harmony, typeof(NMultiplayerHostSubmenu), "StartHostAsync", postfix: nameof(HostStartedPostfix));
         Patch(harmony, typeof(NMultiplayerSubmenu), "StartHostAsync", postfix: nameof(HostStartedPostfix));
+        Patch(harmony, typeof(ProgressSaveManager), "UpdateWithRunData", prefix: nameof(ProgressPrefix), finalizer: nameof(ProgressFinalizer));
+        Patch(harmony, typeof(NullPlatformUtilStrategy), "GetLocalPlayerId", prefix: nameof(LocalPlayerIdPrefix));
         Log("LAN multiplayer MOD loaded.");
     }
 
-    private static void Patch(Harmony harmony, Type type, string method, string prefix = null, string postfix = null)
+    private static void Patch(Harmony harmony, Type type, string method, string prefix = null, string postfix = null, string finalizer = null)
     {
         try
         {
@@ -54,7 +60,8 @@ public static class LanMod
             }
             harmony.Patch(target,
                 prefix: prefix == null ? null : new HarmonyMethod(typeof(LanMod), prefix),
-                postfix: postfix == null ? null : new HarmonyMethod(typeof(LanMod), postfix));
+                postfix: postfix == null ? null : new HarmonyMethod(typeof(LanMod), postfix),
+                finalizer: finalizer == null ? null : new HarmonyMethod(typeof(LanMod), finalizer));
         }
         catch (Exception exception)
         {
@@ -252,6 +259,40 @@ public static class LanMod
             Log("Could not list network addresses: " + exception.Message);
         }
         return result;
+    }
+
+    // ----- Progress after multiplayer runs -----
+
+    // After a multiplayer run the game updates unlock progress for the player whose ID equals the platform's local player
+    // ID. Without Steam that ID is fixed (1, which is also the host's net ID) and also names the save folder, so it must not
+    // change. A client joins with its own peer ID, so without this the client's progress was never updated. While the
+    // progress update runs, report the ID this computer actually used in the game.
+    [ThreadStatic] private static ulong? _progressPlayerId;
+
+    public static void ProgressPrefix()
+    {
+        try
+        {
+            var net = RunManager.Instance?.NetService;
+            if (!UsingSteam && net != null && net.Type != NetGameType.Singleplayer) _progressPlayerId = net.NetId;
+        }
+        catch (Exception exception)
+        {
+            Log("Could not read the multiplayer net ID: " + exception.Message);
+        }
+    }
+
+    public static Exception ProgressFinalizer(Exception __exception)
+    {
+        _progressPlayerId = null;
+        return __exception;
+    }
+
+    public static bool LocalPlayerIdPrefix(ref ulong __result)
+    {
+        if (_progressPlayerId is not { } id) return true;
+        __result = id;
+        return false;
     }
 
     // ----- Helpers -----

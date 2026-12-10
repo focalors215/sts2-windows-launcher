@@ -1,3 +1,4 @@
+using Sts2Launcher.Core.Saves;
 using System.Diagnostics;
 using System.Text.Json.Nodes;
 using Sts2Launcher.Core.Launch;
@@ -156,6 +157,7 @@ public class GameLauncherTests
     {
         public bool Running { get; set; }
         public List<string> SettingsFiles { get; } = [];
+        public string UserDataDir { get; set; } = Path.Combine(Path.GetTempPath(), "sts2launcher-tests-unused");
         public ProcessStartInfo? Started { get; private set; }
         public bool IsGameRunning() => Running;
         public IReadOnlyList<string> FindSettingsFiles() => SettingsFiles;
@@ -186,6 +188,54 @@ public class GameLauncherTests
         Assert.True(File.Exists(Path.Combine(ModDeployer.ManagedDir(game.Directory), "000_ModA", "ModA.dll")));
         Assert.Contains("ModA", File.ReadAllText(settings));
         Assert.NotEmpty(report.Log);
+    }
+
+    [Fact]
+    public void IsolatedProfileSwapsItsSavesInOnLaunch()
+    {
+        using var temp = new TempDir();
+        var env = new FakeEnvironment { UserDataDir = temp.Sub("appdata") };
+        var service = new LauncherService(new LauncherPaths(temp.Sub("data")), environment: env);
+        service.AddGame(new GameRecord { Id = "g1", Name = "g", Source = GameSource.Imported, Directory = TestFiles.Game(temp.Sub("game")) });
+        var shared = service.SelectedProfile;
+        string active = Path.Combine(env.UserDataDir, "default", "1");
+        Directory.CreateDirectory(Path.Combine(active, "profile1", "saves"));
+        File.WriteAllText(Path.Combine(active, "profile1", "saves", "progress.save"), "shared");
+        File.WriteAllText(Path.Combine(active, "settings.save"), "{\"language\":\"zhs\"}");
+
+        var isolated = service.CreateProfile("solo", shared);
+        isolated.IsolatedSaves = true;
+        Assert.Equal(Path.Combine(env.UserDataDir, "sts2launcher-profiles", isolated.Id), service.SavesOf(isolated).Folder);
+
+        var report = service.Launch(isolated);
+        Assert.Contains(report.Log, l => l.Contains("独立存档"));
+        Assert.False(File.Exists(Path.Combine(active, "profile1", "saves", "progress.save")));
+        Assert.Contains("zhs", File.ReadAllText(Path.Combine(active, "settings.save")));
+        Assert.Equal(active, service.SavesOf(isolated).Folder);
+        Assert.Equal("shared", File.ReadAllText(Path.Combine(service.SavesOf(shared).Folder, "profile1", "saves", "progress.save")));
+        File.WriteAllText(Path.Combine(active, "solo.save"), "solo");
+
+        service.Launch(shared);
+        Assert.Equal("shared", File.ReadAllText(Path.Combine(active, "profile1", "saves", "progress.save")));
+        service.Launch(isolated);
+        Assert.Equal("solo", File.ReadAllText(Path.Combine(active, "solo.save")));
+    }
+
+    [Fact]
+    public void SwitchRefusesToOverwriteAParkedFolder()
+    {
+        using var temp = new TempDir();
+        var slots = new SaveSlots(temp.Path);
+        Directory.CreateDirectory(slots.ActiveFolder);
+        File.WriteAllText(Path.Combine(slots.ActiveFolder, "a.save"), "a");
+        string parked = Path.Combine(slots.StoreDir, SaveSlots.Shared);
+        Directory.CreateDirectory(parked);
+        File.WriteAllText(Path.Combine(parked, "old.save"), "old");
+
+        Assert.Throws<InvalidOperationException>(() => slots.Activate("abc123"));
+        Assert.True(File.Exists(Path.Combine(slots.ActiveFolder, "a.save")));
+        Assert.Equal(SaveSlots.Shared, slots.ActiveOwner());
+        Assert.Throws<ArgumentException>(() => slots.Activate("../evil"));
     }
 
     [Fact]
