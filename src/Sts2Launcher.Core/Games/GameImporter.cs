@@ -32,6 +32,16 @@ public sealed class GameImporter
         return NewRecord(inspection, GameSource.Folder, name ?? $"本地 {inspection.DisplayVersion}", inspection.Branch);
     }
 
+    /// <summary>Registers a copy the Steam downloader finished writing inside the games folder.</summary>
+    public GameRecord FromDownload(string directory, string branch, string? name = null)
+    {
+        string full = Path.GetFullPath(directory);
+        if (!FileUtil.IsWithin(_paths.GamesDir, full)) throw new GameImportException("下载目录不在启动器的游戏文件夹里。");
+        var inspection = RequireValid(full);
+        File.WriteAllText(Path.Combine(full, "steam_appid.txt"), GameConstants.SteamAppId.ToString(CultureInfo.InvariantCulture));
+        return NewRecord(inspection, GameSource.Downloaded, name ?? $"下载 {inspection.DisplayVersion}", branch);
+    }
+
     /// <summary>Extracts a PC game zip into the launcher's games folder. The original zip is not modified.</summary>
     public GameRecord ImportZip(string zipPath, string? name = null, IProgress<double>? progress = null, CancellationToken cancellationToken = default)
     {
@@ -70,7 +80,7 @@ public sealed class GameImporter
     /// <summary>Deletes files only for imported copies the launcher owns; other sources are just forgotten.</summary>
     public void DeleteFilesIfOwned(GameRecord record)
     {
-        if (record.Source != GameSource.Imported) return;
+        if (record.Source is not (GameSource.Imported or GameSource.Downloaded)) return;
         if (!FileUtil.IsWithin(_paths.GamesDir, record.Directory) || Path.GetFullPath(record.Directory) == Path.GetFullPath(_paths.GamesDir))
         {
             throw new InvalidOperationException("导入的游戏不在启动器数据目录里，拒绝删除。");

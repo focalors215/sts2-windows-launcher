@@ -11,6 +11,8 @@ public enum GameSource
     Imported,
     /// <summary>An existing folder the user pointed at; the launcher never deletes it.</summary>
     Folder,
+    /// <summary>A copy the launcher downloaded from Steam into its own data folder; the launcher owns these files.</summary>
+    Downloaded,
 }
 
 public sealed class GameRecord
@@ -29,6 +31,7 @@ public sealed class GameRecord
     {
         GameSource.Steam => "Steam",
         GameSource.Imported => "已导入",
+        GameSource.Downloaded => "已下载",
         _ => "本地文件夹",
     };
 }

@@ -168,6 +168,92 @@
                 </DockPanel>
             </TabItem>
 
+            <!-- ===== Steam ===== -->
+            <TabItem Header="Steam">
+                <DockPanel Margin="16" DataContext="{Binding Steam}">
+                    <!-- Account -->
+                    <StackPanel DockPanel.Dock="Top">
+                        <TextBlock Style="{StaticResource SectionTitle}" Text="账号" />
+                        <TextBlock Text="{Binding Status}" Margin="0,0,0,6" />
+                        <WrapPanel>
+                            <Button Content="账号密码登录…" Command="{Binding LoginCommand}" />
+                            <Button Content="扫码登录…" Command="{Binding QrLoginCommand}" />
+                            <Button Content="重新连接" Command="{Binding ReconnectCommand}" />
+                            <Button Content="退出登录" Command="{Binding LogoutCommand}" />
+                        </WrapPanel>
+                        <TextBlock Style="{StaticResource Hint}"
+                                   Text="直接连接 Steam 服务器，不需要打开 Steam 客户端。登录凭据用 Windows 账户加密保存在本机，密码不会保存。" />
+                    </StackPanel>
+
+                    <!-- Progress -->
+                    <Border DockPanel.Dock="Bottom" Padding="0,8,0,0"
+                            Visibility="{Binding IsWorking, Converter={StaticResource BoolToVisibility}}">
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Content="取消" Command="{Binding CancelCommand}" Margin="8,0,0,0" />
+                            <TextBlock DockPanel.Dock="Top" Text="{Binding WorkText}" Margin="0,0,0,4" TextTrimming="CharacterEllipsis" />
+                            <ProgressBar Height="10" Minimum="0" Maximum="100" Value="{Binding Progress}"
+                                         IsIndeterminate="{Binding ProgressUnknown}" />
+                        </DockPanel>
+                    </Border>
+
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="5*" />
+                            <ColumnDefinition Width="16" />
+                            <ColumnDefinition Width="6*" />
+                        </Grid.ColumnDefinitions>
+
+                        <!-- Download -->
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Style="{StaticResource SectionTitle}" Text="下载游戏" />
+                            <TextBlock Style="{StaticResource Hint}"
+                                       Text="从 Steam 下载电脑版游戏到启动器的数据目录，和 Steam 客户端里的那份互不影响，可以并存多个版本。" />
+                            <Button Content="读取可用版本" Command="{Binding LoadBranchesCommand}" HorizontalAlignment="Left" />
+                            <TextBlock Text="分支" Margin="0,8,0,4" />
+                            <ComboBox ItemsSource="{Binding Branches}" SelectedItem="{Binding SelectedBranch}" DisplayMemberPath="Label" />
+                            <TextBlock Text="或指定清单 ID（下载旧版本，可选）" Margin="0,8,0,4" />
+                            <TextBox Text="{Binding ManifestIdText, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBlock Style="{StaticResource Hint}"
+                                       Text="旧版本的清单 ID 可以在 SteamDB 上 depot 2868841 的 Manifests 页面查到。" />
+                            <Button Content="下载" Command="{Binding DownloadCommand}" HorizontalAlignment="Left" />
+                            <TextBlock Style="{StaticResource Hint}" Margin="0,8,0,0"
+                                       Text="下载中断后再点一次会接着下载，已完成的文件会校验后跳过。" />
+                        </StackPanel>
+
+                        <!-- Cloud saves -->
+                        <DockPanel Grid.Column="2">
+                            <StackPanel DockPanel.Dock="Top">
+                                <TextBlock Style="{StaticResource SectionTitle}" Text="云存档" />
+                                <TextBlock Style="{StaticResource Hint}"
+                                           Text="同步前会比较两边的改动：只有一边改过就直接同步；两边都改过会先问你。下载云存档前，本地存档会先打包备份。" />
+                                <TextBlock Text="本地存档文件夹：" Margin="0,0,0,2" />
+                                <TextBox Text="{Binding SaveFolder, Mode=OneWay}" IsReadOnly="True" Margin="0,0,0,6" />
+                                <CheckBox Content="同时同步游戏设置（settings.save）" IsChecked="{Binding IncludeSettings}" Margin="0,0,0,6" />
+                                <WrapPanel>
+                                    <Button Content="比较" Command="{Binding CompareCommand}" />
+                                    <Button Content="下载云存档" Command="{Binding PullCommand}" />
+                                    <Button Content="上传本地存档" Command="{Binding PushCommand}" />
+                                    <Button Content="打开存档文件夹" Command="{Binding OpenSaveFolderCommand}" />
+                                    <Button Content="打开备份" Command="{Binding OpenBackupFolderCommand}" />
+                                </WrapPanel>
+                                <TextBlock Text="{Binding CloudSummary}" Margin="0,4,0,4" />
+                            </StackPanel>
+                            <ListView ItemsSource="{Binding CloudFiles}">
+                                <ListView.View>
+                                    <GridView>
+                                        <GridViewColumn Header="文件" Width="230" DisplayMemberBinding="{Binding LocalPath}" />
+                                        <GridViewColumn Header="状态" Width="90" DisplayMemberBinding="{Binding StateText}" />
+                                        <GridViewColumn Header="云端时间" Width="130"
+                                                        DisplayMemberBinding="{Binding Remote.Timestamp, StringFormat='yyyy-MM-dd HH:mm'}" />
+                                        <GridViewColumn Header="来自" Width="100" DisplayMemberBinding="{Binding Remote.Machine}" />
+                                    </GridView>
+                                </ListView.View>
+                            </ListView>
+                        </DockPanel>
+                    </Grid>
+                </DockPanel>
+            </TabItem>
+
             <!-- ===== 关于 ===== -->
             <TabItem Header="关于">
                 <StackPanel Margin="16">

@@ -5,6 +5,7 @@ using Sts2Launcher.Core.Games;
 using Sts2Launcher.Core.Launch;
 using Sts2Launcher.Core.Mods;
 using Sts2Launcher.Core.State;
+using Sts2Launcher.Core.Steam;
 
 namespace Sts2Launcher.App;
 
@@ -62,9 +63,10 @@ public sealed class MainViewModel : ObservableObject
     private string _log = "";
     private string _unmanagedModsText = "";
 
-    public MainViewModel(LauncherService service)
+    public MainViewModel(LauncherService service, SteamService steam)
     {
         _service = service;
+        Steam = new SteamViewModel(service, steam, OnGameDownloaded, AppendLog);
         Profiles = new ObservableCollection<LaunchProfile>(service.State.Profiles);
         Games = new ObservableCollection<GameRecord>(service.State.Games);
         _selectedProfile = service.SelectedProfile;
@@ -107,6 +109,7 @@ public sealed class MainViewModel : ObservableObject
         RefreshProfileDetails();
     }
 
+    public SteamViewModel Steam { get; }
     public ObservableCollection<LaunchProfile> Profiles { get; }
     public ObservableCollection<GameRecord> Games { get; }
     public ObservableCollection<ModRow> Mods { get; } = [];
@@ -382,7 +385,7 @@ public sealed class MainViewModel : ObservableObject
     {
         var game = SelectedGame!;
         bool deleteFiles = false;
-        if (game.Source == GameSource.Imported)
+        if (game.Source is GameSource.Imported or GameSource.Downloaded)
         {
             var answer = MessageBox.Show(Application.Current.MainWindow!,
                 $"从列表移除“{game.Name}”。\n\n同时删除启动器导入的游戏文件吗？\n{game.Directory}\n\n是：删除文件　否：只从列表移除",
@@ -535,6 +538,12 @@ public sealed class MainViewModel : ObservableObject
         Raise(nameof(LaunchThroughSteam));
         Raise(nameof(CanChooseSteamLaunch));
         Raise(nameof(ProfileSummary));
+    }
+
+    private void OnGameDownloaded(GameRecord record)
+    {
+        _service.AddGame(record);
+        ReloadGames();
     }
 
     private void AppendLog(string line)

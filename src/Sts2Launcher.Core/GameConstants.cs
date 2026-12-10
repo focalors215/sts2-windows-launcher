@@ -4,6 +4,7 @@ namespace Sts2Launcher.Core;
 public static class GameConstants
 {
     public const int SteamAppId = 2868840;
+    public const uint SteamWindowsDepotId = 2868841;
     public const string ExeName = "SlayTheSpire2.exe";
     public const string ProcessName = "SlayTheSpire2";
     public const string PckName = "SlayTheSpire2.pck";
