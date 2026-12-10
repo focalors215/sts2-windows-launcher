@@ -62,6 +62,15 @@ public sealed class LauncherState
     public List<LaunchProfile> Profiles { get; set; } = [];
     public string? SelectedProfileId { get; set; }
 
+    /// <summary>Check GitHub for a newer launcher when it starts.</summary>
+    public bool CheckForUpdates { get; set; } = true;
+
+    /// <summary>The first-run guide has been completed or skipped.</summary>
+    public bool FirstRunDone { get; set; }
+
+    /// <summary>Download Workshop items through the third-party Spire Supply Station instead of a Steam login.</summary>
+    public bool UseSupplyStation { get; set; }
+
     public GameRecord? FindGame(string? id) => id == null ? null : Games.FirstOrDefault(g => g.Id == id);
     public LaunchProfile? FindProfile(string? id) => id == null ? null : Profiles.FirstOrDefault(p => p.Id == id);
 }

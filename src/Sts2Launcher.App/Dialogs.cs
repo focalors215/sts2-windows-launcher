@@ -33,6 +33,22 @@ public static class Dialogs
         return dialog.ShowDialog(Owner) == true ? dialog.FileName : null;
     }
 
+    /// <summary>Yes / No / Cancel. Returns null for Cancel.</summary>
+    public static bool? Ask(string message) => Show(message, MessageBoxButton.YesNoCancel, MessageBoxImage.Question) switch
+    {
+        MessageBoxResult.Yes => true,
+        MessageBoxResult.No => false,
+        _ => null,
+    };
+
+    public static string? SaveZip(string title, string fileName)
+    {
+        var dialog = new SaveFileDialog { Title = title, Filter = "ZIP 压缩包 (*.zip)|*.zip", FileName = fileName, DefaultExt = ".zip" };
+        return dialog.ShowDialog(Owner) == true ? dialog.FileName : null;
+    }
+
+    public static void OpenUrl(string url) => Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+
     public static string? PickModFileOrZip()
     {
         var dialog = new OpenFileDialog

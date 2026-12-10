@@ -153,7 +153,7 @@ public class GameSettingsFileTests
 
 public class GameLauncherTests
 {
-    private sealed class FakeEnvironment : ILaunchEnvironment
+    internal sealed class FakeEnvironment : ILaunchEnvironment
     {
         public bool Running { get; set; }
         public List<string> SettingsFiles { get; } = [];

@@ -177,6 +177,46 @@ public sealed class LauncherService
 
     public SaveTarget SelectedSaves() => SavesOf(SelectedProfile);
 
+    /// <summary>Automatic fixes for the profile's MOD list (see <see cref="ProfileValidator.AutoFix"/>).</summary>
+    public IReadOnlyList<string> AutoFixProfile(LaunchProfile profile)
+    {
+        var changes = ProfileValidator.AutoFix(profile, Mods.List());
+        if (changes.Count > 0) Save();
+        return changes;
+    }
+
+    private Steam.AnonymousWorkshop? _anonymousWorkshop;
+
+    /// <summary>Workshop details and Supply Station downloads that need no Steam login.</summary>
+    public Steam.AnonymousWorkshop AnonymousWorkshop => _anonymousWorkshop ??= new Steam.AnonymousWorkshop(Paths, Mods, ModSources);
+
+    /// <summary>Numbers for the home page. Reads the disk; call off the UI thread when the save folder may be large.</summary>
+    public DashboardStats Stats(LaunchProfile profile)
+    {
+        var game = State.FindGame(profile.GameId);
+        var library = Mods.List();
+        var saves = SavesOf(profile);
+        var snapshots = saves.Snapshots();
+        var (normal, modded) = snapshots.ProfileCounts();
+        long bytes = 0;
+        int files = 0;
+        if (Directory.Exists(saves.Folder))
+        {
+            var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint };
+            foreach (var file in new DirectoryInfo(saves.Folder).EnumerateFiles("*", options))
+            {
+                bytes += file.Length;
+                files++;
+            }
+        }
+        var snapshotList = snapshots.List();
+        return new DashboardStats(
+            State.Games.Count, game?.Name, game?.Version,
+            profile.EnabledMods.Count(id => library.Any(m => m.Id.Equals(id, StringComparison.OrdinalIgnoreCase))), library.Count,
+            normal, modded, files, bytes, snapshotList.Count, snapshotList.FirstOrDefault()?.CreatedAt,
+            saves.Label, Validate(profile).Count(i => i.Level == IssueLevel.Error));
+    }
+
     public Lan.LanSettingsFile LanSettings() => Lan.LanSettingsFile.Load(_environment.UserDataDir);
 
     public const string ToolsModId = "sts2launcher_tools";

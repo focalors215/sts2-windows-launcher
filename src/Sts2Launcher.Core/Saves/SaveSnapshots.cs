@@ -21,6 +21,8 @@ public sealed record SaveSnapshot(string Id, string FilePath, DateTimeOffset Cre
         "before-webdav-pull" => "下载 WebDAV 存档前",
         "before-launch" => "启动游戏前",
         "before-unlock-all" => "全部解锁前",
+        "before-import" => "导入存档前",
+        "before-mod-save-transfer" => "转移 MOD 存档前",
         _ => Reason,
     };
 }
@@ -114,31 +116,11 @@ public sealed class SaveSnapshots
         if (!File.Exists(file)) throw new FileNotFoundException("快照不存在：" + id);
         var snapshot = Read(file);
 
-        string suffix = Guid.NewGuid().ToString("N")[..8];
-        string staging = Path.Combine(SnapshotDir, ".staging-" + suffix);
-        string rollback = SaveFolder.TrimEnd(Path.DirectorySeparatorChar) + ".restore-" + suffix;
+        string staging = Path.Combine(SnapshotDir, ".staging-" + Guid.NewGuid().ToString("N")[..8]);
         try
         {
             Extract(file, staging);
-            if (HasSaves()) Create(BeforeRestoreReason, requireFiles: true, prune: false);
-
-            Directory.CreateDirectory(Path.GetDirectoryName(SaveFolder)!);
-            bool hadSaves = Directory.Exists(SaveFolder);
-            if (hadSaves) Directory.Move(SaveFolder, rollback);
-            try
-            {
-                FileUtil.CopyDirectory(staging, SaveFolder);
-            }
-            catch
-            {
-                if (hadSaves)
-                {
-                    if (Directory.Exists(SaveFolder)) FileUtil.DeleteDirectory(SaveFolder);
-                    Directory.Move(rollback, SaveFolder);
-                }
-                throw;
-            }
-            if (hadSaves) FileUtil.DeleteDirectory(rollback);
+            ReplaceSaveFolderWith(staging, BeforeRestoreReason);
         }
         finally
         {
@@ -147,6 +129,145 @@ public sealed class SaveSnapshots
         Prune();
         return snapshot;
     }
+
+    /// <summary>
+    /// Replaces the save folder with the staged copy: snapshots the current saves (reason given), moves them aside,
+    /// copies the staged files in, and puts the old folder back if that fails.
+    /// </summary>
+    private void ReplaceSaveFolderWith(string staging, string snapshotReason)
+    {
+        string rollback = SaveFolder.TrimEnd(Path.DirectorySeparatorChar) + ".restore-" + Guid.NewGuid().ToString("N")[..8];
+        if (HasSaves()) Create(snapshotReason, requireFiles: true, prune: false);
+
+        Directory.CreateDirectory(Path.GetDirectoryName(SaveFolder)!);
+        bool hadSaves = Directory.Exists(SaveFolder);
+        if (hadSaves) Directory.Move(SaveFolder, rollback);
+        try
+        {
+            FileUtil.CopyDirectory(staging, SaveFolder);
+        }
+        catch
+        {
+            if (hadSaves)
+            {
+                if (Directory.Exists(SaveFolder)) FileUtil.DeleteDirectory(SaveFolder);
+                Directory.Move(rollback, SaveFolder);
+            }
+            throw;
+        }
+        if (hadSaves) FileUtil.DeleteDirectory(rollback);
+    }
+
+    // ----- Plain ZIP export / import (the Android launcher's "export/import save" format) -----
+
+    public const string BeforeImportReason = "before-import";
+    public const string BeforeTransferReason = "before-mod-save-transfer";
+
+    /// <summary>Writes the whole save folder as a plain ZIP (no snapshot metadata), as the Android launcher exports it.</summary>
+    public int ExportZip(string target)
+    {
+        var files = ListSaveFiles();
+        if (files.Count == 0) throw new InvalidOperationException("存档文件夹里还没有存档：" + SaveFolder);
+        string temp = target + ".part";
+        try
+        {
+            if (File.Exists(temp)) File.Delete(temp);
+            using (var archive = ZipFile.Open(temp, ZipArchiveMode.Create))
+            {
+                foreach (string relative in files)
+                {
+                    archive.CreateEntryFromFile(Path.Combine(SaveFolder, relative.Replace('/', Path.DirectorySeparatorChar)), relative);
+                }
+            }
+            File.Move(temp, target, overwrite: true);
+        }
+        finally
+        {
+            if (File.Exists(temp)) File.Delete(temp);
+        }
+        return files.Count;
+    }
+
+    /// <summary>
+    /// Replaces the saves with a ZIP exported by this launcher, the Android launcher or a snapshot. The current saves are
+    /// snapshotted first. The archive must look like a save folder (settings.save, profileN or modded at its root, or
+    /// inside one wrapping folder). Returns the number of files imported.
+    /// </summary>
+    public int ImportZip(string zipPath)
+    {
+        if (_gameRunning()) throw new InvalidOperationException("游戏正在运行，请先退出游戏再导入存档。");
+        Directory.CreateDirectory(SnapshotDir);
+        string staging = Path.Combine(SnapshotDir, ".import-" + Guid.NewGuid().ToString("N")[..8]);
+        try
+        {
+            IO.SafeZip.Extract(zipPath, staging, new IO.SafeZip.Limits(MaxTotalBytes, MaxFiles));
+            string meta = Path.Combine(staging, MetadataEntry);
+            if (File.Exists(meta)) File.Delete(meta);
+            string root = FindSaveRoot(staging)
+                ?? throw new InvalidDataException("这个压缩包看起来不是杀戮尖塔 2 的存档（没有找到 settings.save、profile 文件夹或 modded 文件夹）。");
+            int count = Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories).Count();
+            ReplaceSaveFolderWith(root, BeforeImportReason);
+            Prune();
+            return count;
+        }
+        finally
+        {
+            if (Directory.Exists(staging)) FileUtil.DeleteDirectory(staging);
+        }
+    }
+
+    internal static string? FindSaveRoot(string dir)
+    {
+        if (LooksLikeSaveRoot(dir)) return dir;
+        var children = Directory.GetDirectories(dir);
+        if (children.Length == 1 && Directory.GetFiles(dir).Length == 0 && LooksLikeSaveRoot(children[0])) return children[0];
+        return null;
+    }
+
+    private static bool LooksLikeSaveRoot(string dir) =>
+        File.Exists(Path.Combine(dir, "settings.save"))
+        || Directory.Exists(Path.Combine(dir, "modded"))
+        || Directory.GetDirectories(dir, "profile*").Length > 0;
+
+    // ----- Normal saves <-> MOD saves -----
+
+    /// <summary>
+    /// The game keeps separate progress while any MOD is loaded (modded\profileN instead of profileN).
+    /// Counts the profile folders on each side.
+    /// </summary>
+    public (int Normal, int Modded) ProfileCounts() =>
+        (ProfileDirs(SaveFolder).Count, ProfileDirs(Path.Combine(SaveFolder, "modded")).Count);
+
+    /// <summary>
+    /// Copies every profileN folder from one side to the other, replacing the same profile on the target side, after a
+    /// snapshot of the whole save folder. Returns how many profiles were copied (0 when the source side has none).
+    /// </summary>
+    public int TransferProfiles(bool fromModded)
+    {
+        if (_gameRunning()) throw new InvalidOperationException("游戏正在运行，请先退出游戏再转移存档。");
+        string normal = SaveFolder;
+        string modded = Path.Combine(SaveFolder, "modded");
+        string source = fromModded ? modded : normal;
+        string target = fromModded ? normal : modded;
+        var profiles = ProfileDirs(source);
+        if (profiles.Count == 0) return 0;
+        Create(BeforeTransferReason, requireFiles: true, prune: true);
+        Directory.CreateDirectory(target);
+        foreach (string profile in profiles)
+        {
+            string destination = Path.Combine(target, Path.GetFileName(profile));
+            if (Directory.Exists(destination)) FileUtil.DeleteDirectory(destination);
+            FileUtil.CopyDirectory(profile, destination);
+        }
+        return profiles.Count;
+    }
+
+    private static List<string> ProfileDirs(string dir) =>
+        Directory.Exists(dir)
+            ? Directory.GetDirectories(dir, "profile*")
+                .Where(d => Directory.EnumerateFiles(d, "*", SearchOption.AllDirectories).Any())
+                .OrderBy(d => d, StringComparer.OrdinalIgnoreCase).ToList()
+            : [];
 
     public void Delete(string id)
     {

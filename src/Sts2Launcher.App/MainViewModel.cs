@@ -1,3 +1,4 @@
+using Sts2Launcher.Core.Updates;
 using System.IO;
 using System.Collections.ObjectModel;
 using System.Windows;
@@ -83,6 +84,7 @@ public sealed class MainViewModel : ObservableObject
 
         LaunchCommand = new RelayCommand(Launch, () => !IsBusy);
         UnlockAllCommand = new RelayCommand(UnlockAll, () => !IsBusy);
+        AutoFixCommand = new RelayCommand(AutoFix, () => !IsBusy);
         NewProfileCommand = new RelayCommand(() => AddProfile(copy: false), () => !IsBusy);
         CopyProfileCommand = new RelayCommand(() => AddProfile(copy: true), () => !IsBusy && SelectedProfile != null);
         RenameProfileCommand = new RelayCommand(RenameProfile, () => SelectedProfile != null);
@@ -102,6 +104,11 @@ public sealed class MainViewModel : ObservableObject
         MoveModDownCommand = new RelayCommand(() => MoveMod(1), () => SelectedMod?.Enabled == true);
         OpenModLibraryCommand = new RelayCommand(() => Dialogs.OpenFolder(_service.Mods.Root));
         OpenDataFolderCommand = new RelayCommand(() => Dialogs.OpenFolder(_service.Paths.DataRoot));
+        CheckUpdateCommand = new RelayCommand(() => CheckForUpdate(manual: true), () => !_checkingUpdate);
+        OpenUpdatePageCommand = new RelayCommand(() => Dialogs.OpenUrl(_newRelease?.PageUrl ?? UpdateChecker.ReleasesPage));
+        if (service.State.CheckForUpdates) CheckForUpdate(manual: false);
+        NavigateCommand = new RelayCommand(p => CurrentPage = p as string ?? "首页");
+        Wizard = new WizardViewModel(service, this);
 
         if (service.SetAsideBrokenStateFile != null)
         {
@@ -131,6 +138,117 @@ public sealed class MainViewModel : ObservableObject
     public LogsViewModel Logs { get; }
     public LanViewModel Lan { get; }
     public RelayCommand UnlockAllCommand { get; }
+    public RelayCommand AutoFixCommand { get; }
+    public RelayCommand CheckUpdateCommand { get; }
+    public RelayCommand NavigateCommand { get; }
+    public WizardViewModel Wizard { get; }
+
+    private string _currentPage = "首页";
+    /// <summary>The page (tab header) to show; the window follows this.</summary>
+    public string CurrentPage { get => _currentPage; set => Set(ref _currentPage, value); }
+
+    // ----- Home page -----
+
+    private DashboardStats? _stats;
+    private int _statsVersion;
+
+    public DashboardStats? Stats { get => _stats; private set { if (Set(ref _stats, value)) RaiseStats(); } }
+
+    public string GreetingText => DateTime.Now.Hour switch
+    {
+        < 5 => "夜深了，再爬一层？",
+        < 11 => "早上好，攀登者",
+        < 14 => "中午好，攀登者",
+        < 18 => "下午好，攀登者",
+        _ => "晚上好，攀登者",
+    };
+
+    public string StatGameValue => Stats?.GameVersion ?? (Stats?.GameName != null ? "未知版本" : "未选择");
+    public string StatGameSub => Stats == null ? "" : Stats.GameName != null ? $"{Stats.GameName} · 共 {Stats.GameCount} 个游戏" : $"共 {Stats.GameCount} 个游戏";
+    public string StatModsValue => Stats == null ? "- / -" : $"{Stats.EnabledMods} / {Stats.InstalledMods}";
+    public string StatModsSub => "本配置启用 / MOD 库";
+    public string StatSavesValue => Stats == null ? "-" : $"{Stats.NormalSaveSlots + Stats.ModdedSaveSlots} 个栏位";
+    public string StatSavesSub => Stats == null ? "" :
+        Stats.SaveFiles == 0 ? "暂无存档" : $"一般 {Stats.NormalSaveSlots} · MOD {Stats.ModdedSaveSlots} · 共 {Core.Steam.GameDownloader.FormatSize((ulong)Stats.SaveBytes)}";
+    public string StatSnapshotsValue => Stats == null ? "-" : $"{Stats.Snapshots} 个";
+    public string StatSnapshotsSub => Stats?.LastSnapshot is { } last ? "最近 " + last.ToLocalTime().ToString("MM-dd HH:mm") : "还没有快照";
+    public string StatusLine => Stats == null ? "" : Stats.Errors > 0 ? $"有 {Stats.Errors} 个问题需要处理才能启动，见“启动”页的检查结果。" : "一切就绪，可以启动。";
+    public bool HasErrors => Stats?.Errors > 0;
+
+    private void RaiseStats()
+    {
+        foreach (string name in new[] { nameof(StatGameValue), nameof(StatGameSub), nameof(StatModsValue), nameof(StatSavesValue),
+                     nameof(StatSavesSub), nameof(StatSnapshotsValue), nameof(StatSnapshotsSub), nameof(StatusLine), nameof(HasErrors), nameof(GreetingText) })
+        {
+            Raise(name);
+        }
+    }
+
+    /// <summary>Recomputes the home page numbers in the background.</summary>
+    public async void RefreshStats()
+    {
+        var profile = SelectedProfile;
+        if (profile == null) return;
+        int version = ++_statsVersion;
+        try
+        {
+            var stats = await Task.Run(() => _service.Stats(profile));
+            if (version == _statsVersion) Stats = stats;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            AppendLog("读取首页统计失败：" + ex.Message);
+        }
+    }
+    public RelayCommand OpenUpdatePageCommand { get; }
+
+    private bool _checkingUpdate;
+    private LauncherRelease? _newRelease;
+    private string _updateText = "";
+
+    public string CurrentVersionText => "当前版本 " + UpdateChecker.CurrentVersion.ToString(3);
+    public bool HasUpdate => _newRelease != null;
+    public string UpdateText { get => _updateText; private set => Set(ref _updateText, value); }
+
+    public bool CheckForUpdates
+    {
+        get => _service.State.CheckForUpdates;
+        set
+        {
+            _service.State.CheckForUpdates = value;
+            _service.Save();
+            Raise();
+        }
+    }
+
+    private async void CheckForUpdate(bool manual)
+    {
+        if (_checkingUpdate) return;
+        _checkingUpdate = true;
+        if (manual) UpdateText = "正在检查…";
+        try
+        {
+            _newRelease = await new UpdateChecker().NewerAsync();
+            Raise(nameof(HasUpdate));
+            if (_newRelease != null)
+            {
+                UpdateText = $"有新版本 {_newRelease.Tag}，点“下载新版本”打开发布页。";
+                AppendLog($"启动器有新版本 {_newRelease.Tag}：{_newRelease.PageUrl}");
+            }
+            else if (manual)
+            {
+                UpdateText = "已经是最新版本。";
+            }
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+        {
+            if (manual) UpdateText = "检查失败：" + ex.Message;
+        }
+        finally
+        {
+            _checkingUpdate = false;
+        }
+    }
     public ObservableCollection<LaunchProfile> Profiles { get; }
     public ObservableCollection<GameRecord> Games { get; }
     public ObservableCollection<ModRow> Mods { get; } = [];
@@ -193,6 +311,7 @@ public sealed class MainViewModel : ObservableObject
     {
         Saves?.OnProfileChanged();
         Steam?.OnProfileChanged();
+        RefreshStats();
     }
 
     /// <summary>The game chosen for the selected profile.</summary>
@@ -334,7 +453,7 @@ public sealed class MainViewModel : ObservableObject
     {
         var profile = SelectedProfile;
         if (profile == null) return;
-        if (!await Saves.BeforeLaunchAsync(profile))
+        if (!await Saves.BeforeLaunchAsync(profile) || !OfferModSaveTransfer(profile))
         {
             AppendLog("已取消启动。");
             return;
@@ -596,6 +715,8 @@ public sealed class MainViewModel : ObservableObject
             : $"游戏的 mods 文件夹里还有 {unmanaged.Count} 个手动安装的 MOD（{string.Join("、", unmanaged.Select(m => m.Name))}）。启动器不会改动它们，它们会和配置里的 MOD 一起加载。";
         Raise(nameof(HasIssues));
         Raise(nameof(ProfileSummary));
+        RefreshStats();
+        Wizard?.RefreshGames();
     }
 
     private void RaiseProfileFields()
@@ -606,6 +727,53 @@ public sealed class MainViewModel : ObservableObject
         Raise(nameof(IsolatedSaves));
         Raise(nameof(CommandPreview));
         Raise(nameof(ProfileSummary));
+    }
+
+    /// <summary>
+    /// The game keeps separate progress whenever any MOD is loaded. When this launch switches to the side that has no
+    /// saves yet while the other side has some, offer to copy them over. Returns false to cancel the launch.
+    /// </summary>
+    private bool OfferModSaveTransfer(LaunchProfile profile)
+    {
+        try
+        {
+            var snapshots = _service.SavesOf(profile).Snapshots();
+            var (normal, modded) = snapshots.ProfileCounts();
+            bool usesMods = profile.EnabledMods.Count > 0;
+            int source = usesMods ? normal : modded, target = usesMods ? modded : normal;
+            if (source == 0 || target > 0) return true;
+            string message = usesMods
+                ? "这个配置启用了 MOD。游戏只要加载了任何 MOD（包括启动器自带的联机、工具 MOD），就会改用另一套“MOD 存档”（modded 文件夹），而这套存档现在是空的，进游戏会像新玩家一样。\n\n是：把现在的一般存档复制一份到 MOD 存档（会先拍快照）\n否：不复制，直接启动\n取消：不启动"
+                : "这个配置没有启用 MOD，游戏会使用“一般存档”，但一般存档现在是空的，你的进度都在 MOD 存档（modded 文件夹）里。\n\n是：把 MOD 存档复制一份到一般存档（会先拍快照）\n否：不复制，直接启动\n取消：不启动";
+            switch (Dialogs.Ask(message))
+            {
+                case null:
+                    return false;
+                case true:
+                    int count = snapshots.TransferProfiles(fromModded: !usesMods);
+                    AppendLog($"已把 {count} 个存档栏位从{(usesMods ? "一般存档" : "MOD 存档")}复制到{(usesMods ? "MOD 存档" : "一般存档")}。");
+                    break;
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            AppendLog("检查 MOD 存档时出错：" + ex.Message);
+        }
+        return true;
+    }
+
+    private void AutoFix()
+    {
+        if (SelectedProfile == null) return;
+        var changes = _service.AutoFixProfile(SelectedProfile);
+        if (changes.Count == 0)
+        {
+            Dialogs.Info("没有可以自动修复的问题。剩下的问题（例如 MOD 库里缺少前置、文件损坏、游戏版本太低）需要手动处理。");
+            return;
+        }
+        foreach (string change in changes) AppendLog("自动修复：" + change);
+        RefreshMods();
+        RefreshProfileDetails();
     }
 
     private void UnlockAll()

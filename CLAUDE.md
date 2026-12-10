@@ -18,6 +18,7 @@ dotnet publish src/Sts2Launcher.App -c Release -r win-x64 --self-contained true 
 ```
 
 - `Directory.Build.props` sets `TreatWarningsAsErrors`, nullable and latest C#. xUnit analyzer warnings (e.g. use `Assert.DoesNotContain` rather than `Assert.False(x.Any(...))`) and obsolete APIs (e.g. `Uri.EscapeUriString`) break the build.
+- The repo is public; `.github/workflows/release.yml` publishes a Release for `v*` tags using `release-notes/<tag>.md`.
 - CI (`.github/workflows/build.yml`, windows-latest) builds, tests and uploads the single-file `Sts2Launcher.exe` artifact on every push to `main`.
 - When developing on non-Windows: Core and tests build and run anywhere; the App (`net10.0-windows`, WPF) can at best compile, so XAML binding mistakes only surface at runtime on Windows. Bindings to read-only properties must be `Mode=OneWay` (`ProgressBar.Value`, `TextBox.Text`, `Run.Text` and `SelectedItem` default to two-way and crash at startup otherwise).
 
@@ -47,7 +48,9 @@ Three projects:
   - Before a pull it backs up through a hook, which both callers point at `SaveSnapshots`.
   - `CloudPaths` is the allow-list of syncable save paths and blocks paths that escape the save folder.
 - **WebDAV** (`WebDav/`): `WebDavRemote` reproduces the Android layout exactly (`SlayTheSpire2/saves/<slot>/…` plus `.sts2re/manifest.json` holding SHA-1s) so phone and PC can share a folder. Keep that format compatible. The client refuses redirects and DTDs.
-- **Snapshots** (`Saves/SaveSnapshots.cs`): zips in the Android snapshot format, with a `sts2_local_save_snapshot.json` entry listing every path. Restore validates paths, the file list and CRCs before swapping folders.
+- **Snapshots** (`Saves/SaveSnapshots.cs`): zips in the Android snapshot format, with a `sts2_local_save_snapshot.json` entry listing every path. Restore validates paths, the file list and CRCs before swapping folders. The same class exports/imports plain save ZIPs (Android's "export/import save" format; import accepts one wrapping folder) and copies `profileN` folders between normal and MOD saves: the game uses `modded\profileN` whenever any MOD is loaded (`ModManager.IsRunningModded`), so enabling even the launcher's own MODs switches progress. `MainViewModel.OfferModSaveTransfer` offers the copy at launch when the target side is empty.
+- **Supply Station** (`Steam/SupplyStationClient.cs`, `Steam/AnonymousWorkshop.cs`): anonymous Workshop downloads through apricityx's third-party service at `workshop.apricityx.top`, same protocol as the Android `SpireSupplyStationClient.kt`. The station returns a descriptor (DIRECT https link, or UGC: depot key, manifest request code, CDN origins with token queries); UGC content goes through SteamKit2's CDN client and `GameDownloader.WriteManifestAsync` (shared with normal depot downloads). Never send Steam credentials there; never store keys, request codes or tokens. `AnonymousWorkshop` also reads public item details via `ISteamRemoteStorage/GetPublishedFileDetails` (no key) for lookups by ID and update checks without a login. Off by default (`LauncherState.UseSupplyStation`).
+- **Update check** (`Updates/UpdateChecker.cs`): GitHub `releases/latest` of this repo, compared with the assembly's informational version (set from the tag by the release workflow). It only opens the release page; it never downloads or replaces the exe.
 - **MOD sources**:
   - `Mods/ModSourceStore` records where each MOD came from (Workshop or Nexus), for update checks.
   - `Nexus/NexusClient` browses through the keyless v2 GraphQL API. Downloads need the user's API key: premium accounts download directly, others go through `nxm://` links.
@@ -62,6 +65,7 @@ Three projects:
 
 ### App
 
+- Look and feel: `Theme.xaml` (merged in `App.xaml`) holds every colour, font and control template (dark "night at the Spire" theme). The main `TabControl` uses the `NavTabControl` style as a left sidebar; each `TabItem`'s `Tag` is its Segoe icon glyph and the header doubles as the page title and as the value of `MainViewModel.CurrentPage` (navigation by header text). The first-run guide (`WizardViewModel`, shown until `LauncherState.FirstRunDone`) is an overlay in `MainWindow.xaml`; the home page binds `LauncherService.Stats` (`DashboardStats`). Plain `Window`s built in code pick up the theme through the implicit `Window` style; `MainWindow` sets it explicitly.
 - `MainViewModel` owns one child view model per tab: `Steam`, `Workshop`, `Nexus`, `Saves`, `Logs`. Long-running tabs derive from `TaskViewModel`, which runs one cancellable job at a time and drives a progress bar.
 - `App.xaml.cs` builds the services and enforces a single instance (`NxmProtocol`: a named mutex, plus a named pipe that forwards `nxm://` links and activation to the running window).
 - The launch command calls `SavesViewModel.BeforeLaunchAsync` (WebDAV pull, depending on mode) before launching and `AfterLaunch` (push after the game exits, in full-auto mode) after.
@@ -83,6 +87,6 @@ The work follows agreed phases:
 3. Workshop and NexusMods.
 4. Snapshots, WebDAV and logs/AI.
 5. In-game features as PC MODs: LAN play done (needs real two-PC testing). Per-profile save isolation done.
-6. Android-parity extras: player name/ID and compatibility MOD names, unlock-all done. Still open: rooms over 4 players, quick restart, launcher update check (the repo is private with no Releases, so there is nothing to check yet).
+6. Android-parity extras done: player name/ID and compatibility MOD names, unlock-all, normal/MOD save transfer, MOD auto-fix, update check, save ZIP import/export, Supply Station, first-run guide, home dashboard, redesigned UI. Still open: rooms over 4 players (existing MODs such as RMP cover it), quick restart.
 
 Steam, Workshop, WebDAV and AI features are covered only by fakes in tests, not against real services.

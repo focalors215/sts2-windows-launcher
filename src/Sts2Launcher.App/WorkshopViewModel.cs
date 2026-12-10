@@ -43,6 +43,92 @@ public sealed class WorkshopViewModel : TaskViewModel
         OpenPageCommand = new RelayCommand(() => OpenUrl(Selected!.Url), () => Selected != null);
         CheckUpdatesCommand = new RelayCommand(CheckUpdates, () => !IsWorking);
         InstallSubscriptionsCommand = new RelayCommand(InstallAllSubscriptions, () => !IsWorking);
+        LookupCommand = new RelayCommand(Lookup, () => !IsWorking);
+        AboutStationCommand = new RelayCommand(() => Dialogs.Info(StationAbout));
+        OpenStationCommand = new RelayCommand(() => OpenUrl(SupplyStationClient.BaseUrl));
+    }
+
+    private const string StationAbout =
+        "尖塔补给站是 apricityx 维护的第三方 Steam 创意工坊索引与下载辅助服务（安卓启动器同款）。\n\n"
+        + "开启后，启动器从站点获取下载信息和临时授权，再从 Steam CDN 下载公开 MOD，并按清单校验每个文件。不需要、也不会向站点提供 Steam 账号、密码或登录令牌，没有 Steam 账号或账号没买游戏也能用。\n\n"
+        + "版权声明：MOD 内容及署名归各自作者所有；站点名称与程序归其权利人所有。Steam / Valve 与 Mega Crit 的名称和商标归各自所有者。本启动器与第三方站点均非官方，也不代表官方授权。此功能不提供游戏本体，不授予游戏或 MOD 的使用许可，也不保证文件安全或服务可用。\n\n"
+        + "感谢 apricityx 提供尖塔补给站，感谢所有 MOD 作者。";
+
+    public RelayCommand LookupCommand { get; }
+    public RelayCommand AboutStationCommand { get; }
+    public RelayCommand OpenStationCommand { get; }
+
+    private string _itemIdText = "";
+    public string ItemIdText
+    {
+        get => _itemIdText;
+        set => Set(ref _itemIdText, value ?? "");
+    }
+
+    public bool UseSupplyStation
+    {
+        get => _launcher.State.UseSupplyStation;
+        set
+        {
+            if (value && !_launcher.State.UseSupplyStation
+                && !Dialogs.Confirm(StationAbout + "\n\n确定改用尖塔补给站下载创意工坊 MOD 吗？（随时可以关掉，恢复用 Steam 账号下载）"))
+            {
+                Raise();
+                return;
+            }
+            _launcher.State.UseSupplyStation = value;
+            _launcher.Save();
+            Raise();
+            Log(value ? "创意工坊改用尖塔补给站下载。" : "创意工坊改回用 Steam 账号下载。");
+        }
+    }
+
+    private AnonymousWorkshop Anonymous => _launcher.AnonymousWorkshop;
+
+    /// <summary>Downloads one item with whichever source is selected.</summary>
+    private async Task<ModImportResult> InstallItemAsync(WorkshopItem item, IProgress<DownloadProgress>? progress, CancellationToken ct)
+    {
+        if (!UseSupplyStation)
+        {
+            if (!_steam.IsLoggedOn) throw new SteamLoginException("还没有登录 Steam。登录后再下载，或者勾选“用尖塔补给站下载（免登录）”。");
+            return await Client().InstallAsync(item, progress, ct);
+        }
+        var branches = await Anonymous.BranchesAsync(item.Id, ct);
+        var branch = branches.FirstOrDefault(b => b.Branch == SupplyStationClient.DefaultBranch) ?? branches.FirstOrDefault();
+        if (branch == null) throw new SteamDownloadException("尖塔补给站没有这个物品可下载的版本。可以稍后再试，或关掉尖塔补给站改用 Steam 下载。");
+        Log($"尖塔补给站：{item.Title} 使用分支 {branch.Label}");
+        try
+        {
+            return await Anonymous.InstallAsync(item.Id, item, branch, progress, ct);
+        }
+        catch (SteamDownloadException ex)
+        {
+            throw new SteamDownloadException($"尖塔补给站下载失败：{ex.Message}\n\n请稍后重试，或关掉“用尖塔补给站下载”后用 Steam 账号下载。", ex);
+        }
+    }
+
+    private async void Lookup()
+    {
+        var id = AnonymousWorkshop.ParseItemId(ItemIdText);
+        if (id == null)
+        {
+            Dialogs.Error("请输入创意工坊物品 ID，或者粘贴物品页面链接（含 ?id=数字）。");
+            return;
+        }
+        await Work("正在查找物品…", async ct =>
+        {
+            var items = await Anonymous.DetailsAsync([id.Value], ct);
+            if (items.Count == 0)
+            {
+                Dialogs.Error($"没有找到《杀戮尖塔 2》的创意工坊物品 {id}（可能不存在、已隐藏，或不是这个游戏的）。");
+                return;
+            }
+            Items.Clear();
+            foreach (var item in items) Items.Add(item);
+            Selected = Items[0];
+            _total = 1;
+            Summary = "按 ID 查找";
+        });
     }
 
     public IReadOnlyList<Choice<WorkshopSort>> Sorts { get; } =
@@ -137,7 +223,7 @@ public sealed class WorkshopViewModel : TaskViewModel
         var item = Selected!;
         await Work($"正在安装 {item.Title}…", async ct =>
         {
-            var result = await Client().InstallAsync(item, DownloadProgress(), ct);
+            var result = await InstallItemAsync(item, DownloadProgress(), ct);
             _modsChanged();
             Raise(nameof(SelectedInstalledText));
             Log($"已从创意工坊安装 {item.Title}：{string.Join("、", result.Imported.Select(m => m.Id))}");
@@ -157,7 +243,7 @@ public sealed class WorkshopViewModel : TaskViewModel
                 all.AddRange(result.Items);
                 if (result.Items.Count == 0 || all.Count >= result.Total) break;
             }
-            await InstallMany(client, all, ct);
+            await InstallMany(all, ct);
         });
     }
 
@@ -165,8 +251,7 @@ public sealed class WorkshopViewModel : TaskViewModel
     {
         await Work("正在检查创意工坊更新…", async ct =>
         {
-            var client = Client();
-            var updates = await client.CheckUpdatesAsync(ct);
+            var updates = _steam.IsLoggedOn ? await Client().CheckUpdatesAsync(ct) : await Anonymous.CheckUpdatesAsync(ct);
             if (updates.Count == 0)
             {
                 Dialogs.Info("从创意工坊安装的 MOD 都是最新的。");
@@ -175,11 +260,11 @@ public sealed class WorkshopViewModel : TaskViewModel
             var items = updates.Select(u => u.Item).DistinctBy(i => i.Id).ToList();
             if (!Dialogs.Confirm("这些创意工坊物品有更新：\n" + string.Join("\n", items.Select(i => $"· {i.Title}（{i.UpdatedText}）"))
                 + "\n\n现在更新吗？")) return;
-            await InstallMany(client, items, ct);
+            await InstallMany(items, ct);
         });
     }
 
-    private async Task InstallMany(WorkshopClient client, IReadOnlyList<WorkshopItem> items, CancellationToken ct)
+    private async Task InstallMany(IReadOnlyList<WorkshopItem> items, CancellationToken ct)
     {
         var failed = new List<string>();
         for (int i = 0; i < items.Count; i++)
@@ -188,7 +273,7 @@ public sealed class WorkshopViewModel : TaskViewModel
             WorkText = $"正在安装 {i + 1}/{items.Count}：{items[i].Title}";
             try
             {
-                await client.InstallAsync(items[i], null, ct);
+                await InstallItemAsync(items[i], null, ct);
                 Log($"已安装 {items[i].Title}");
             }
             catch (Exception ex) when (ex is not OperationCanceledException)

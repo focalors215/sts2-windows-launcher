@@ -3,26 +3,148 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:Sts2Launcher.App"
         Title="杀戮尖塔 2 启动器"
-        Width="1000" Height="680" MinWidth="760" MinHeight="520"
+        Width="1180" Height="760" MinWidth="900" MinHeight="580"
         WindowStartupLocation="CenterScreen"
-        FontFamily="Microsoft YaHei UI" FontSize="13">
+        Background="{StaticResource InkBrush}" Foreground="{StaticResource TextBrush}"
+        FontFamily="{StaticResource BodyFont}" FontSize="13">
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+        <local:StepVisibilityConverter x:Key="StepVisibility" />
     </Window.Resources>
 
-    <DockPanel>
+    <Grid>
+        <DockPanel>
         <!-- Busy bar: shown during imports -->
-        <Border DockPanel.Dock="Bottom" Padding="12,6" Background="#F3F3F3"
+        <Border DockPanel.Dock="Bottom" Padding="20,10" Background="{StaticResource SidebarBrush}"
+                BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0"
                 Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}">
             <DockPanel>
-                <TextBlock DockPanel.Dock="Left" Text="{Binding BusyText}" Margin="0,0,12,0" VerticalAlignment="Center" />
-                <ProgressBar Height="10" Minimum="0" Maximum="100" Value="{Binding Progress, Mode=OneWay}" />
+                <TextBlock DockPanel.Dock="Left" Text="{Binding BusyText}" Margin="0,0,16,0" VerticalAlignment="Center" />
+                <ProgressBar Minimum="0" Maximum="100" Value="{Binding Progress, Mode=OneWay}" VerticalAlignment="Center" />
             </DockPanel>
         </Border>
 
-        <TabControl x:Name="Tabs" Margin="8">
+        <TabControl x:Name="Tabs" Style="{StaticResource NavTabControl}"
+                    SelectedValuePath="Header" SelectedValue="{Binding CurrentPage, Mode=TwoWay}">
+            <!-- ===== 首页 ===== -->
+            <TabItem Header="首页" Tag="&#xE80F;">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="16,28,16,16">
+                        <!-- Hero -->
+                        <Border CornerRadius="16" Background="{StaticResource HeroGradient}" BorderBrush="#4D2A3E" BorderThickness="1"
+                                ClipToBounds="True">
+                            <Grid>
+                                <Border CornerRadius="16" Background="{StaticResource HeroGlow}" />
+                                <Grid Margin="30,28">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding GreetingText, Mode=OneWay}" Style="{StaticResource Display}" FontSize="30" />
+                                        <TextBlock Text="{Binding StatusLine, Mode=OneWay}" Margin="0,8,0,18" FontSize="14">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Foreground" Value="#D8CCB6" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding HasErrors}" Value="True">
+                                                            <Setter Property="Foreground" Value="{StaticResource DangerBrush}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="启动配置" Foreground="#C9BBA3" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                            <ComboBox ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfile}"
+                                                      DisplayMemberPath="Name" MinWidth="220" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                    <Button Grid.Column="1" Style="{StaticResource PrimaryButton}" Command="{Binding LaunchCommand}"
+                                            VerticalAlignment="Center" Padding="34,16" Margin="24,0,0,0">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="&#xE768;" Style="{StaticResource Icon}" FontSize="18" Margin="0,0,12,0" />
+                                            <TextBlock Text="启动游戏" FontSize="20" FontFamily="{StaticResource DisplayFont}" />
+                                        </StackPanel>
+                                    </Button>
+                                </Grid>
+                            </Grid>
+                        </Border>
+
+                        <!-- Update banner -->
+                        <Border Style="{StaticResource Card}" Margin="0,16,0,0" Padding="16,12" BorderBrush="{StaticResource GoldBrush}"
+                                Visibility="{Binding HasUpdate, Converter={StaticResource BoolToVisibility}}">
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Content="下载新版本" Command="{Binding OpenUpdatePageCommand}" Margin="0" />
+                                <TextBlock Text="&#xE896;" Style="{StaticResource Icon}" Foreground="{StaticResource GoldBrush}" FontSize="16" Margin="0,0,12,0" />
+                                <TextBlock Text="{Binding UpdateText, Mode=OneWay}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                            </DockPanel>
+                        </Border>
+
+                        <!-- Stats -->
+                        <UniformGrid Columns="4" Margin="0,16,0,0">
+                            <Border Style="{StaticResource Card}" Margin="0,0,12,0">
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                                        <TextBlock Text="&#xE7FC;" Style="{StaticResource Icon}" Foreground="{StaticResource GoldBrush}" FontSize="15" />
+                                        <TextBlock Text="游戏版本" Foreground="{StaticResource MutedBrush}" Margin="8,0,0,0" />
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding StatGameValue, Mode=OneWay}" Style="{StaticResource Display}" FontSize="24" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding StatGameSub, Mode=OneWay}" Style="{StaticResource Hint}" Margin="0,6,0,0" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource Card}" Margin="0,0,12,0">
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                                        <TextBlock Text="&#xEA86;" Style="{StaticResource Icon}" Foreground="{StaticResource GoldBrush}" FontSize="15" />
+                                        <TextBlock Text="MOD" Foreground="{StaticResource MutedBrush}" Margin="8,0,0,0" />
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding StatModsValue, Mode=OneWay}" Style="{StaticResource Display}" FontSize="24" />
+                                    <TextBlock Text="{Binding StatModsSub, Mode=OneWay}" Style="{StaticResource Hint}" Margin="0,6,0,0" />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource Card}" Margin="0,0,12,0">
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                                        <TextBlock Text="&#xE74E;" Style="{StaticResource Icon}" Foreground="{StaticResource GoldBrush}" FontSize="15" />
+                                        <TextBlock Text="本地存档" Foreground="{StaticResource MutedBrush}" Margin="8,0,0,0" />
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding StatSavesValue, Mode=OneWay}" Style="{StaticResource Display}" FontSize="24" />
+                                    <TextBlock Text="{Binding StatSavesSub, Mode=OneWay}" Style="{StaticResource Hint}" Margin="0,6,0,0" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                                        <TextBlock Text="&#xE81C;" Style="{StaticResource Icon}" Foreground="{StaticResource GoldBrush}" FontSize="15" />
+                                        <TextBlock Text="存档快照" Foreground="{StaticResource MutedBrush}" Margin="8,0,0,0" />
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding StatSnapshotsValue, Mode=OneWay}" Style="{StaticResource Display}" FontSize="24" />
+                                    <TextBlock Text="{Binding StatSnapshotsSub, Mode=OneWay}" Style="{StaticResource Hint}" Margin="0,6,0,0" />
+                                </StackPanel>
+                            </Border>
+                        </UniformGrid>
+
+                        <!-- Quick actions -->
+                        <TextBlock Text="快捷操作" Style="{StaticResource SectionTitle}" Margin="2,26,0,12" />
+                        <WrapPanel>
+                            <Button Style="{StaticResource TileButton}" Tag="&#xE721;" Content="查找 Steam 版" Command="{Binding FindSteamCommand}" />
+                            <Button Style="{StaticResource TileButton}" Tag="&#xE8B7;" Content="导入游戏" Command="{Binding ImportGameZipCommand}" />
+                            <Button Style="{StaticResource TileButton}" Tag="&#xEA86;" Content="导入 MOD" Command="{Binding ImportModFileCommand}" />
+                            <Button Style="{StaticResource TileButton}" Tag="&#xE719;" Content="创意工坊" Command="{Binding NavigateCommand}" CommandParameter="创意工坊" />
+                            <Button Style="{StaticResource TileButton}" Tag="&#xE968;" Content="局域网联机" Command="{Binding NavigateCommand}" CommandParameter="联机" />
+                            <Button Style="{StaticResource TileButton}" Tag="&#xE81C;" Content="存档与快照" Command="{Binding NavigateCommand}" CommandParameter="存档" />
+                            <Button Style="{StaticResource TileButton}" Tag="&#xE838;" Content="打开存档文件夹" Command="{Binding Saves.OpenSaveFolderCommand}" />
+                            <Button Style="{StaticResource TileButton}" Tag="&#xE785;" Content="全部解锁" Command="{Binding UnlockAllCommand}" />
+                            <Button Style="{StaticResource TileButton}" Tag="&#xE9D9;" Content="日志分析" Command="{Binding NavigateCommand}" CommandParameter="日志" />
+                            <Button Style="{StaticResource TileButton}" Tag="&#xE897;" Content="新手引导" Command="{Binding Wizard.OpenCommand}" />
+                        </WrapPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
             <!-- ===== 启动 ===== -->
-            <TabItem Header="启动">
+            <TabItem Header="启动" Tag="&#xE768;">
                 <Grid Margin="16">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
@@ -48,7 +170,7 @@
                                     <TextBlock>
                                         <Run Text="{Binding Name, Mode=OneWay}" />
                                         <Run Text="  " />
-                                        <Run Text="{Binding Version, Mode=OneWay}" Foreground="#666666" />
+                                        <Run Text="{Binding Version, Mode=OneWay}" Foreground="{StaticResource MutedBrush}" />
                                     </TextBlock>
                                 </DataTemplate>
                             </ComboBox.ItemTemplate>
@@ -66,12 +188,12 @@
 
                         <TextBlock Text="将要运行的命令" Margin="0,4,0,4" />
                         <TextBox Text="{Binding CommandPreview, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap"
-                                 FontFamily="Consolas" Background="#F7F7F7" Margin="0,0,0,4" />
+                                 FontFamily="{StaticResource MonoFont}" Margin="0,0,0,4" />
                         <TextBlock Style="{StaticResource Hint}"
                                    Text="游戏总是以 --force-steam off 直接启动，不需要打开或登录 Steam 客户端。离线存档在 %APPDATA%\SlayTheSpire2\default\1。" />
 
-                        <Button Content="启动游戏" Command="{Binding LaunchCommand}" FontSize="18" Padding="24,10"
-                                HorizontalAlignment="Left" Margin="0" />
+                        <Button Content="启动游戏" Command="{Binding LaunchCommand}" Style="{StaticResource PrimaryButton}"
+                                FontSize="17" Padding="30,12" HorizontalAlignment="Left" Margin="0,4,0,0" />
                         <TextBlock Text="{Binding ProfileSummary}" Style="{StaticResource Hint}" Margin="0,8,0,0" />
                     </StackPanel>
 
@@ -97,17 +219,20 @@
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
+                            <Button Content="一键修复" Command="{Binding AutoFixCommand}" HorizontalAlignment="Left"
+                                    ToolTip="启用 MOD 库里已有但没勾选的前置、把前置排到前面、移除已删除的 MOD"
+                                    Visibility="{Binding HasIssues, Converter={StaticResource BoolToVisibility}}" Margin="0,0,0,8" />
                             <TextBlock Text="{Binding UnmanagedModsText}" Style="{StaticResource Hint}" />
                             <TextBlock Style="{StaticResource SectionTitle}" Text="记录" Margin="0,8,0,8" />
                         </StackPanel>
                         <TextBox Text="{Binding Log, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap"
-                                 VerticalScrollBarVisibility="Auto" FontFamily="Consolas, Microsoft YaHei UI" />
+                                 VerticalScrollBarVisibility="Auto" FontFamily="{StaticResource MonoFont}" />
                     </DockPanel>
                 </Grid>
             </TabItem>
 
             <!-- ===== 联机 ===== -->
-            <TabItem Header="联机">
+            <TabItem Header="联机" Tag="&#xE968;">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel Margin="16" MaxWidth="760" HorizontalAlignment="Left" DataContext="{Binding Lan}">
                         <TextBlock Style="{StaticResource SectionTitle}" Text="局域网联机" />
@@ -135,7 +260,7 @@
             </TabItem>
 
             <!-- ===== 游戏 ===== -->
-            <TabItem Header="游戏">
+            <TabItem Header="游戏" Tag="&#xE7FC;">
                 <DockPanel Margin="16">
                     <StackPanel DockPanel.Dock="Top">
                         <TextBlock Style="{StaticResource Hint}"
@@ -164,7 +289,7 @@
             </TabItem>
 
             <!-- ===== MOD ===== -->
-            <TabItem Header="MOD">
+            <TabItem Header="MOD" Tag="&#xEA86;">
                 <DockPanel Margin="16">
                     <StackPanel DockPanel.Dock="Top">
                         <TextBlock Style="{StaticResource Hint}"
@@ -207,11 +332,25 @@
             </TabItem>
 
             <!-- ===== 创意工坊 ===== -->
-            <TabItem Header="创意工坊">
+            <TabItem Header="创意工坊" Tag="&#xE719;">
                 <DockPanel Margin="16" DataContext="{Binding Workshop}">
                     <StackPanel DockPanel.Dock="Top">
                         <TextBlock Style="{StaticResource Hint}"
-                                   Text="需要先在 Steam 页面登录。安装的 MOD 会放进 MOD 库，之后在启动配置里勾选即可使用；不会改动 Steam 客户端的订阅下载目录。" />
+                                   Text="搜索和订阅需要先在 Steam 页面登录；勾选“用尖塔补给站下载”后，不登录也能按 ID 或链接下载。安装的 MOD 会放进 MOD 库，之后在启动配置里勾选即可使用。" />
+                        <WrapPanel Margin="0,0,0,6">
+                            <CheckBox Content="用尖塔补给站下载（免登录，第三方服务）" IsChecked="{Binding UseSupplyStation}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <Button Content="关于尖塔补给站" Command="{Binding AboutStationCommand}" />
+                            <Button Content="访问站点" Command="{Binding OpenStationCommand}" />
+                        </WrapPanel>
+                        <DockPanel Margin="0,0,0,6">
+                            <Button DockPanel.Dock="Right" Content="按 ID 查找" Command="{Binding LookupCommand}" />
+                            <TextBlock DockPanel.Dock="Left" Text="物品 ID 或链接：" VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <TextBox Text="{Binding ItemIdText, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,8,0" VerticalContentAlignment="Center">
+                                <TextBox.InputBindings>
+                                    <KeyBinding Key="Enter" Command="{Binding LookupCommand}" />
+                                </TextBox.InputBindings>
+                            </TextBox>
+                        </DockPanel>
                         <DockPanel Margin="0,0,0,6">
                             <Button DockPanel.Dock="Right" Content="搜索" Command="{Binding SearchCommand}" IsDefault="False" />
                             <ComboBox DockPanel.Dock="Right" Width="110" Margin="0,0,8,0" ItemsSource="{Binding Sorts}" SelectedItem="{Binding Sort}" />
@@ -259,7 +398,7 @@
                             <StackPanel DataContext="{Binding Selected}">
                                 <Image Source="{Binding PreviewUrl, TargetNullValue={x:Null}}" MaxHeight="200" Stretch="Uniform" HorizontalAlignment="Left" />
                                 <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="15" TextWrapping="Wrap" Margin="0,6,0,4" />
-                                <TextBlock Text="{Binding TagsText}" Foreground="Gray" TextWrapping="Wrap" />
+                                <TextBlock Text="{Binding TagsText}" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" />
                                 <TextBlock Text="{Binding DataContext.SelectedInstalledText, RelativeSource={RelativeSource AncestorType=DockPanel}}"
                                            Margin="0,4,0,4" />
                                 <WrapPanel DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=DockPanel}}">
@@ -276,7 +415,7 @@
             </TabItem>
 
             <!-- ===== NexusMods ===== -->
-            <TabItem x:Name="NexusTab" Header="NexusMods">
+            <TabItem x:Name="NexusTab" Header="NexusMods" Tag="&#xE896;">
                 <DockPanel Margin="16" DataContext="{Binding Nexus}">
                     <StackPanel DockPanel.Dock="Top">
                         <TextBlock Text="{Binding KeyStatus}" Margin="0,0,0,4" />
@@ -360,7 +499,7 @@
             </TabItem>
 
             <!-- ===== Steam ===== -->
-            <TabItem Header="Steam">
+            <TabItem Header="Steam" Tag="&#xE753;">
                 <DockPanel Margin="16" DataContext="{Binding Steam}">
                     <!-- Account -->
                     <StackPanel DockPanel.Dock="Top">
@@ -446,7 +585,7 @@
             </TabItem>
 
             <!-- ===== 存档 ===== -->
-            <TabItem Header="存档">
+            <TabItem Header="存档" Tag="&#xE74E;">
                 <DockPanel Margin="16" DataContext="{Binding Saves}">
                     <Border DockPanel.Dock="Bottom" Padding="0,8,0,0"
                             Visibility="{Binding IsWorking, Converter={StaticResource BoolToVisibility}}">
@@ -484,6 +623,13 @@
                                     <Button Content="打开快照文件夹" Command="{Binding OpenSnapshotFolderCommand}" />
                                     <Button Content="打开存档文件夹" Command="{Binding OpenSaveFolderCommand}" />
                                 </WrapPanel>
+                                <WrapPanel Margin="0,0,0,2">
+                                    <Button Content="导出存档 ZIP…" Command="{Binding ExportZipCommand}" />
+                                    <Button Content="导入存档 ZIP…" Command="{Binding ImportZipCommand}" />
+                                    <Button Content="一般存档 → MOD 存档" Command="{Binding ToModdedCommand}" />
+                                    <Button Content="MOD 存档 → 一般存档" Command="{Binding ToNormalCommand}" />
+                                </WrapPanel>
+                                <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Text="{Binding ModSavesText, Mode=OneWay}" />
                                 <WrapPanel Margin="0,0,0,6">
                                     <Button Content="全部解锁…" Command="{Binding DataContext.UnlockAllCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
                                     <TextBlock Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="6,0,0,0"
@@ -533,7 +679,7 @@
                                     <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding Slot, UpdateSourceTrigger=LostFocus}" Margin="0,0,0,4"
                                              ToolTip="对应安卓版的“远端槽位”；不填时安卓版用启动配置的编号，默认是 default" />
                                 </Grid>
-                                <TextBlock Text="{Binding UrlWarning}" Foreground="#B00020" TextWrapping="Wrap" />
+                                <TextBlock Text="{Binding UrlWarning}" Foreground="{StaticResource DangerBrush}" TextWrapping="Wrap" />
                                 <TextBlock Style="{StaticResource Hint}" Text="{Binding RemoteFolderText}" Margin="0,0,0,4" />
                                 <CheckBox Content="同时同步游戏设置（settings.save）" IsChecked="{Binding IncludeSettings}" Margin="0,0,0,6" />
                                 <WrapPanel>
@@ -561,7 +707,7 @@
             </TabItem>
 
             <!-- ===== 日志 ===== -->
-            <TabItem Header="日志">
+            <TabItem Header="日志" Tag="&#xE9D9;">
                 <DockPanel Margin="16" DataContext="{Binding Logs}">
                     <Grid>
                         <Grid.ColumnDefinitions>
@@ -585,7 +731,7 @@
                                     <DataTemplate>
                                         <StackPanel Margin="0,2">
                                             <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                            <TextBlock Foreground="Gray" FontSize="11" TextTrimming="CharacterEllipsis">
+                                            <TextBlock Foreground="{StaticResource MutedBrush}" FontSize="11" TextTrimming="CharacterEllipsis">
                                                 <Run Text="{Binding ModifiedText, Mode=OneWay}" /><Run Text="  " /><Run Text="{Binding SizeText, Mode=OneWay}" />
                                                 <Run Text="  " /><Run Text="{Binding RelativePath, Mode=OneWay}" />
                                             </TextBlock>
@@ -603,7 +749,7 @@
                                 <TextBlock Text="筛选：" VerticalAlignment="Center" />
                                 <TextBox Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged, Delay=300}" Margin="0,0,8,0" VerticalContentAlignment="Center" />
                             </DockPanel>
-                            <TextBlock DockPanel.Dock="Top" Text="{Binding ContentInfo}" Foreground="Gray" TextTrimming="CharacterEllipsis" Margin="0,0,0,4" />
+                            <TextBlock DockPanel.Dock="Top" Text="{Binding ContentInfo}" Foreground="{StaticResource MutedBrush}" TextTrimming="CharacterEllipsis" Margin="0,0,0,4" />
                             <TextBox Text="{Binding Content, Mode=OneWay}" IsReadOnly="True" FontFamily="Consolas" FontSize="12"
                                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" TextWrapping="NoWrap" />
                         </DockPanel>
@@ -613,7 +759,7 @@
                                 <TextBlock DockPanel.Dock="Left" Style="{StaticResource SectionTitle}" Text="AI 日志分析" Margin="0,0,12,0" />
                                 <Button DockPanel.Dock="Right" Content="删除密钥" Command="{Binding ClearAiKeyCommand}" />
                                 <Button DockPanel.Dock="Right" Content="AI 设置…" Command="{Binding ConfigureAiCommand}" />
-                                <TextBlock Text="{Binding AiStatus}" Foreground="Gray" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{Binding AiStatus}" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                             </DockPanel>
                             <DockPanel DockPanel.Dock="Bottom" Margin="0,6,0,0">
                                 <Button DockPanel.Dock="Right" Content="新对话" Command="{Binding NewChatCommand}" />
@@ -626,7 +772,7 @@
                                     </TextBox.InputBindings>
                                 </TextBox>
                             </DockPanel>
-                            <TextBlock DockPanel.Dock="Bottom" Text="{Binding WorkText}" Foreground="Gray" Margin="0,4,0,0"
+                            <TextBlock DockPanel.Dock="Bottom" Text="{Binding WorkText}" Foreground="{StaticResource MutedBrush}" Margin="0,4,0,0"
                                        Visibility="{Binding IsWorking, Converter={StaticResource BoolToVisibility}}" />
                             <TextBox Text="{Binding Conversation, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap"
                                      VerticalScrollBarVisibility="Auto" x:Name="ConversationBox" TextChanged="ConversationBox_TextChanged" />
@@ -636,11 +782,19 @@
             </TabItem>
 
             <!-- ===== 关于 ===== -->
-            <TabItem Header="关于">
+            <TabItem Header="关于" Tag="&#xE946;">
                 <StackPanel Margin="16">
                     <TextBlock Style="{StaticResource SectionTitle}" Text="杀戮尖塔 2 启动器（Windows）" />
                     <TextBlock Style="{StaticResource Hint}"
                                Text="非官方工具，与 Mega Crit 无关。需要你自己拥有正版《杀戮尖塔 2》电脑版。" />
+                    <TextBlock Text="{Binding CurrentVersionText, Mode=OneWay}" Margin="0,8,0,4" />
+                    <WrapPanel Margin="0,0,0,4">
+                        <Button Content="检查更新" Command="{Binding CheckUpdateCommand}" />
+                        <Button Content="下载新版本" Command="{Binding OpenUpdatePageCommand}"
+                                Visibility="{Binding HasUpdate, Converter={StaticResource BoolToVisibility}}" />
+                        <CheckBox Content="启动时自动检查" IsChecked="{Binding CheckForUpdates}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                    </WrapPanel>
+                    <TextBlock Text="{Binding UpdateText, Mode=OneWay}" Style="{StaticResource Hint}" />
                     <TextBlock Text="启动器数据目录：" Margin="0,8,0,4" />
                     <TextBox Text="{Binding DataRoot, Mode=OneWay}" IsReadOnly="True" Margin="0,0,0,8" />
                     <Button Content="打开数据目录" Command="{Binding OpenDataFolderCommand}" HorizontalAlignment="Left" />
@@ -649,5 +803,86 @@
                 </StackPanel>
             </TabItem>
         </TabControl>
-    </DockPanel>
+        </DockPanel>
+
+        <!-- ===== First-run guide (overlay) ===== -->
+        <Grid DataContext="{Binding Wizard}" Visibility="{Binding IsOpen, Converter={StaticResource BoolToVisibility}}">
+            <Border Background="#D90A0810" />
+            <Border Style="{StaticResource Card}" Width="640" VerticalAlignment="Center" HorizontalAlignment="Center"
+                    Padding="0" CornerRadius="16" BorderBrush="#4D3F5E">
+                <Border.Effect>
+                    <DropShadowEffect BlurRadius="40" ShadowDepth="0" Opacity="0.6" Color="Black" />
+                </Border.Effect>
+                <DockPanel>
+                    <!-- Header -->
+                    <Border DockPanel.Dock="Top" CornerRadius="16,16,0,0" Background="{StaticResource HeroGradient}" Padding="30,24,30,20">
+                        <StackPanel>
+                            <TextBlock Text="{Binding StepText, Mode=OneWay}" Foreground="{StaticResource GoldBrush}" FontSize="12" FontWeight="SemiBold" />
+                            <TextBlock Text="{Binding StepTitle, Mode=OneWay}" Style="{StaticResource Display}" FontSize="28" Margin="0,6,0,0" />
+                            <ProgressBar Margin="0,16,0,0" Height="4" Minimum="0" Maximum="4" Value="{Binding Step, Mode=OneWay}" />
+                        </StackPanel>
+                    </Border>
+                    <!-- Footer -->
+                    <DockPanel DockPanel.Dock="Bottom" Margin="30,8,30,22" LastChildFill="False">
+                        <Button DockPanel.Dock="Left" Style="{StaticResource GhostButton}" Content="跳过引导" Command="{Binding SkipCommand}" Margin="0" />
+                        <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Content="{Binding NextText, Mode=OneWay}"
+                                Command="{Binding NextCommand}" MinWidth="110" Margin="0" />
+                        <Button DockPanel.Dock="Right" Content="上一步" Command="{Binding BackCommand}" Margin="0,0,10,0" />
+                    </DockPanel>
+                    <!-- Pages -->
+                    <Grid Margin="30,22,30,8" MinHeight="230">
+                        <StackPanel Visibility="{Binding Step, Converter={StaticResource StepVisibility}, ConverterParameter=0}">
+                            <TextBlock TextWrapping="Wrap" FontSize="14" LineHeight="22" Margin="0,0,0,14"
+                                       Text="这是《杀戮尖塔 2》电脑版的启动器，功能和安卓启动器一一对应：管理多个游戏版本和启动配置、MOD 库与创意工坊、存档快照和云同步、局域网联机。" />
+                            <TextBlock Style="{StaticResource Hint}" FontSize="13"
+                                       Text="· 游戏总是以离线模式直接启动，不需要打开 Steam 客户端。" />
+                            <TextBlock Style="{StaticResource Hint}" FontSize="13"
+                                       Text="· 启动器不会改动你手动放进游戏 mods 文件夹的 MOD；覆盖存档前都会自动拍快照。" />
+                            <TextBlock Style="{StaticResource Hint}" FontSize="13"
+                                       Text="· 非官方工具，与 Mega Crit 无关。需要你自己拥有正版游戏。" />
+                        </StackPanel>
+
+                        <StackPanel Visibility="{Binding Step, Converter={StaticResource StepVisibility}, ConverterParameter=1}">
+                            <TextBlock Text="{Binding GamesText, Mode=OneWay}" TextWrapping="Wrap" FontSize="14" LineHeight="22" Margin="0,0,0,16" />
+                            <WrapPanel>
+                                <Button Style="{StaticResource TileButton}" Tag="&#xE721;" Content="查找 Steam 版" Command="{Binding Main.FindSteamCommand}" />
+                                <Button Style="{StaticResource TileButton}" Tag="&#xE8B7;" Content="选择游戏文件夹" Command="{Binding Main.AddFolderCommand}" />
+                                <Button Style="{StaticResource TileButton}" Tag="&#xE7B8;" Content="导入压缩包" Command="{Binding Main.ImportGameZipCommand}" />
+                            </WrapPanel>
+                            <TextBlock Style="{StaticResource Hint}" Text="没有现成的游戏文件？完成引导后到“Steam”页登录，可以直接下载任意版本。" />
+                        </StackPanel>
+
+                        <StackPanel Visibility="{Binding Step, Converter={StaticResource StepVisibility}, ConverterParameter=2}">
+                            <TextBlock TextWrapping="Wrap" FontSize="14" LineHeight="22" Margin="0,0,0,12"
+                                       Text="游戏只要加载了任何 MOD（包括启动器自带的联机 MOD），就会改用另一套“MOD 存档”，和不开 MOD 时的进度互不相通。" />
+                            <TextBlock Style="{StaticResource Hint}" FontSize="13"
+                                       Text="· 第一次切换时启动器会提醒你，并可以一键把现有进度复制过去（之前会先拍快照）。也可以在“存档”页随时双向转移。" />
+                            <TextBlock Style="{StaticResource Hint}" FontSize="13"
+                                       Text="· 每个启动配置都可以勾选“独立存档”，各用各的进度。" />
+                            <TextBlock Style="{StaticResource Hint}" FontSize="13"
+                                       Text="· “存档”页可以导出 / 导入存档 ZIP（和安卓启动器通用），或用 WebDAV、Steam 云存档在手机和电脑之间同步。" />
+                        </StackPanel>
+
+                        <StackPanel Visibility="{Binding Step, Converter={StaticResource StepVisibility}, ConverterParameter=3}">
+                            <TextBlock TextWrapping="Wrap" FontSize="14" LineHeight="22" Margin="0,0,0,14"
+                                       Text="给自己起个联机名字。启动配置勾选“局域网联机”MOD 后，就能输入 IP 和同一局域网里的电脑或安卓手机一起玩。" />
+                            <TextBlock Text="玩家名称（可选）" Margin="0,0,0,6" />
+                            <TextBox Text="{Binding Main.Lan.PlayerName, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,8" />
+                            <TextBlock Text="{Binding Main.Lan.PeerIdText, Mode=OneWay}" Style="{StaticResource Hint}" />
+                        </StackPanel>
+
+                        <StackPanel Visibility="{Binding Step, Converter={StaticResource StepVisibility}, ConverterParameter=4}">
+                            <TextBlock Text="准备就绪" Style="{StaticResource Display}" FontSize="20" Margin="0,0,0,12" />
+                            <TextBlock TextWrapping="Wrap" FontSize="14" LineHeight="22" Margin="0,0,0,12"
+                                       Text="首页显示游戏版本、MOD、存档和快照的概况，点“启动游戏”就能开始。" />
+                            <TextBlock Style="{StaticResource Hint}" FontSize="13"
+                                       Text="· 左侧导航进入各个功能页；想再看一遍引导，首页的“新手引导”可以重新打开。" />
+                            <TextBlock Style="{StaticResource Hint}" FontSize="13"
+                                       Text="· 没有 Steam 账号也能下载创意工坊 MOD：在“创意工坊”页勾选“用尖塔补给站下载”。" />
+                        </StackPanel>
+                    </Grid>
+                </DockPanel>
+            </Border>
+        </Grid>
+    </Grid>
 </Window>

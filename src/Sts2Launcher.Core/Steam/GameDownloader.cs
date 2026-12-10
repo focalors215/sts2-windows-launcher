@@ -104,6 +104,20 @@ public sealed class GameDownloader(SteamSession session, LauncherPaths paths)
 
         progress?.Report(new DownloadProgress("正在下载文件清单…", 0, 0, 0, 0));
         var depotManifest = await DownloadManifestAsync(pool, appId, depotId, manifest, branch, key.DepotKey, ct);
+        await WriteManifestAsync(depotManifest, target,
+            async (chunk, buffer, token) => await FetchChunkAsync(pool, depotId, key.DepotKey, chunk, buffer, token), progress, ct);
+    }
+
+    /// <summary>Fetches one chunk into <paramref name="buffer"/> and returns the number of bytes written.</summary>
+    internal delegate Task<int> ChunkFetcher(DepotManifest.ChunkData chunk, byte[] buffer, CancellationToken ct);
+
+    /// <summary>
+    /// Writes the files of a decrypted manifest into <paramref name="target"/>; files already there with the right hash
+    /// are kept. Chunks come from <paramref name="fetch"/>, so any authorised CDN source can use this.
+    /// </summary>
+    internal static async Task WriteManifestAsync(
+        DepotManifest depotManifest, string target, ChunkFetcher fetch, IProgress<DownloadProgress>? progress, CancellationToken ct)
+    {
         if (depotManifest.Files is not { Count: > 0 } manifestFiles) throw new SteamDownloadException("文件清单是空的。");
         if (depotManifest.FilenamesEncrypted) throw new SteamDownloadException("无法解密文件清单。");
         Directory.CreateDirectory(target);
@@ -143,7 +157,9 @@ public sealed class GameDownloader(SteamSession session, LauncherPaths paths)
                         new ParallelOptions { MaxDegreeOfParallelism = ParallelChunksPerFile, CancellationToken = token },
                         async (chunk, chunkToken) =>
                         {
-                            await DownloadChunkAsync(pool, depotId, appId, key.DepotKey, chunk, handle, chunkToken);
+                            byte[] buffer = new byte[chunk.UncompressedLength];
+                            int written = await fetch(chunk, buffer, chunkToken);
+                            RandomAccess.Write(handle, buffer.AsSpan(0, written), (long)chunk.Offset);
                             Interlocked.Add(ref done, chunk.UncompressedLength);
                             Report("正在下载…");
                         });
@@ -206,10 +222,9 @@ public sealed class GameDownloader(SteamSession session, LauncherPaths paths)
         throw new SteamDownloadException("下载文件清单失败：" + last?.Message, last);
     }
 
-    private static async Task DownloadChunkAsync(
-        CdnPool pool, uint depotId, uint appId, byte[] depotKey, DepotManifest.ChunkData chunk, SafeFileHandle handle, CancellationToken ct)
+    private static async Task<int> FetchChunkAsync(
+        CdnPool pool, uint depotId, byte[] depotKey, DepotManifest.ChunkData chunk, byte[] buffer, CancellationToken ct)
     {
-        byte[] buffer = new byte[chunk.UncompressedLength];
         Exception? last = null;
         for (int attempt = 0; attempt < MaxAttemptsPerChunk; attempt++)
         {
@@ -217,10 +232,8 @@ public sealed class GameDownloader(SteamSession session, LauncherPaths paths)
             var server = pool.Current;
             try
             {
-                int written = await pool.Client.DownloadDepotChunkAsync(depotId, chunk, server, buffer, depotKey,
+                return await pool.Client.DownloadDepotChunkAsync(depotId, chunk, server, buffer, depotKey,
                     pool.Proxy, await pool.AuthTokenAsync(server, ct)).WaitAsync(ct);
-                RandomAccess.Write(handle, buffer.AsSpan(0, written), (long)chunk.Offset);
-                return;
             }
             catch (SteamKitWebRequestException ex) when (ex.StatusCode is HttpStatusCode.Forbidden && !pool.HasToken(server))
             {
@@ -237,7 +250,7 @@ public sealed class GameDownloader(SteamSession session, LauncherPaths paths)
         throw new SteamDownloadException("下载数据块失败，所有服务器都没有响应：" + last?.Message, last);
     }
 
-    private static void EnsureFreeSpace(string target, ulong needed)
+    internal static void EnsureFreeSpace(string target, ulong needed)
     {
         try
         {

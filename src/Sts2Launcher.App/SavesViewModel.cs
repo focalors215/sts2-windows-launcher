@@ -34,6 +34,10 @@ public sealed class SavesViewModel : TaskViewModel
         RefreshCommand = new RelayCommand(Refresh);
         OpenSnapshotFolderCommand = new RelayCommand(() => OpenFolder(_snapshots.SnapshotDir));
         OpenSaveFolderCommand = new RelayCommand(() => OpenFolder(_snapshots.SaveFolder));
+        ExportZipCommand = new RelayCommand(ExportZip, () => !IsWorking);
+        ImportZipCommand = new RelayCommand(ImportZip, () => !IsWorking);
+        ToModdedCommand = new RelayCommand(() => Transfer(fromModded: false), () => !IsWorking);
+        ToNormalCommand = new RelayCommand(() => Transfer(fromModded: true), () => !IsWorking);
 
         SetPasswordCommand = new RelayCommand(SetPassword);
         ClearPasswordCommand = new RelayCommand(ClearPassword, () => _webDav.HasPassword);
@@ -53,6 +57,26 @@ public sealed class SavesViewModel : TaskViewModel
     public RelayCommand RefreshCommand { get; }
     public RelayCommand OpenSnapshotFolderCommand { get; }
     public RelayCommand OpenSaveFolderCommand { get; }
+    public RelayCommand ExportZipCommand { get; }
+    public RelayCommand ImportZipCommand { get; }
+    public RelayCommand ToModdedCommand { get; }
+    public RelayCommand ToNormalCommand { get; }
+
+    public string ModSavesText
+    {
+        get
+        {
+            try
+            {
+                var (normal, modded) = _snapshots.ProfileCounts();
+                return $"一般存档 {normal} 个栏位，MOD 存档 {modded} 个栏位。游戏只要加载了任何 MOD 就用 MOD 存档（modded 文件夹），两套进度互不相通。";
+            }
+            catch (IOException)
+            {
+                return "";
+            }
+        }
+    }
     public RelayCommand SetPasswordCommand { get; }
     public RelayCommand ClearPasswordCommand { get; }
     public RelayCommand TestCommand { get; }
@@ -204,6 +228,7 @@ public sealed class SavesViewModel : TaskViewModel
 
     public void Refresh()
     {
+        Raise(nameof(ModSavesText));
         string? keep = Selected?.Id;
         Snapshots.Clear();
         foreach (var s in _snapshots.List()) Snapshots.Add(s);
@@ -238,6 +263,56 @@ public sealed class SavesViewModel : TaskViewModel
         catch (Exception ex) when (ex is InvalidOperationException or InvalidDataException or IOException or UnauthorizedAccessException or ArgumentException)
         {
             Dialogs.Error("恢复失败，现在的存档没有被改动：\n\n" + ex.Message);
+        }
+        Refresh();
+    }
+
+    private void ExportZip()
+    {
+        string? target = Dialogs.SaveZip("导出存档", $"sts2-saves-{DateTime.Now:yyyyMMdd-HHmm}.zip");
+        if (target == null) return;
+        try
+        {
+            int count = _snapshots.ExportZip(target);
+            Log($"已导出 {count} 个存档文件：{target}");
+            Dialogs.Info($"已导出 {count} 个文件。\n\n这个 ZIP 可以在另一台电脑的启动器或安卓启动器里“导入存档”。");
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException)
+        {
+            Dialogs.Error("导出失败：" + ex.Message);
+        }
+    }
+
+    private void ImportZip()
+    {
+        string? source = Dialogs.PickZip("选择要导入的存档 ZIP（本启动器、安卓启动器导出的，或快照）");
+        if (source == null) return;
+        if (!Dialogs.Confirm($"用这个 ZIP 替换{Target.Label}吗？\n\n{source}\n\n现在的存档会先自动保存成快照，之后可以恢复回来。")) return;
+        try
+        {
+            int count = _snapshots.ImportZip(source);
+            Log($"已导入存档（{count} 个文件）：{source}");
+            Dialogs.Info("存档已导入。");
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or InvalidDataException or IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            Dialogs.Error("导入失败，现在的存档没有被改动：\n\n" + ex.Message);
+        }
+        Refresh();
+    }
+
+    private void Transfer(bool fromModded)
+    {
+        string from = fromModded ? "MOD 存档" : "一般存档", to = fromModded ? "一般存档" : "MOD 存档";
+        if (!Dialogs.Confirm($"把{from}的所有栏位复制到{to}吗？\n\n{to}里同名的栏位会被覆盖。复制前会先给整个存档文件夹拍快照。")) return;
+        try
+        {
+            int count = _snapshots.TransferProfiles(fromModded);
+            Log(count == 0 ? $"{from}里没有存档，没有复制。" : $"已把 {count} 个栏位从{from}复制到{to}。");
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException)
+        {
+            Dialogs.Error("转移失败：" + ex.Message);
         }
         Refresh();
     }
