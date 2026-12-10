@@ -225,6 +225,26 @@ public sealed class ZipLinkTests : IDisposable
     public void Dispose() => _temp.Dispose();
 
     [Fact]
+    public void DeletesFoldersHoldingLinksToTheirNeighbours()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        string root = _temp.Sub("tree");
+        // File systems list entries by name, by age or at random, so vary both: some folder must come before its link.
+        for (int i = 0; i < 20; i++)
+        {
+            string real = $"{(i % 2 == 0 ? 'a' : 'z')}{i}-real";
+            string link = Path.Combine(root, $"{(i % 2 == 0 ? 'z' : 'a')}{i}-link");
+            if (i % 4 < 2) Directory.CreateDirectory(Path.Combine(root, real));
+            Directory.CreateSymbolicLink(link, real);
+            Directory.CreateDirectory(Path.Combine(root, real));
+        }
+
+        Sts2Launcher.Core.IO.FileUtil.DeleteDirectory(root);
+
+        Assert.False(Directory.Exists(root));
+    }
+
+    [Fact]
     public void KeepsLinksThatStayInside()
     {
         if (OperatingSystem.IsWindows()) return;
