@@ -1,0 +1,25 @@
+# Build output
+bin/
+obj/
+publish/
+artifacts/
+*.user
+.vs/
+.idea/
+.vscode/
+TestResults/
+
+# Game files and archives must never be committed
+*.zip
+*.7z
+*.rar
+*.pck
+data_sts2_windows_x86_64/
+SlayTheSpire2.exe
+
+# Launcher portable-mode data
+data/
+portable.txt
+
+Thumbs.db
+.DS_Store

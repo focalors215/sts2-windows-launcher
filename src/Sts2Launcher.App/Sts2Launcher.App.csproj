@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <!-- Lets the app compile on non-Windows machines; it only runs on Windows. -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <AssemblyName>Sts2Launcher</AssemblyName>
+    <RootNamespace>Sts2Launcher.App</RootNamespace>
+    <Product>杀戮尖塔 2 启动器</Product>
+    <!-- Generated WPF code and analyzers can add warnings we cannot see before CI; do not fail the app build on them. -->
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Sts2Launcher.Core\Sts2Launcher.Core.csproj" />
+  </ItemGroup>
+
+</Project>

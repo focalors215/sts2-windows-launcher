@@ -1,0 +1,84 @@
+using System.Diagnostics;
+using System.Windows;
+using System.Windows.Controls;
+using Microsoft.Win32;
+
+namespace Sts2Launcher.App;
+
+/// <summary>Small wrappers around Windows dialogs so view models stay readable.</summary>
+public static class Dialogs
+{
+    private const string Title = "杀戮尖塔 2 启动器";
+
+    private static Window? Owner => Application.Current?.MainWindow;
+
+    public static void Error(string message) => Show(message, MessageBoxButton.OK, MessageBoxImage.Error);
+
+    public static void Info(string message) => Show(message, MessageBoxButton.OK, MessageBoxImage.Information);
+
+    public static bool Confirm(string message) =>
+        Show(message, MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
+
+    private static MessageBoxResult Show(string message, MessageBoxButton buttons, MessageBoxImage image)
+    {
+        var owner = Owner;
+        return owner is { IsLoaded: true }
+            ? MessageBox.Show(owner, message, Title, buttons, image)
+            : MessageBox.Show(message, Title, buttons, image);
+    }
+
+    public static string? PickZip(string title)
+    {
+        var dialog = new OpenFileDialog { Title = title, Filter = "ZIP 压缩包 (*.zip)|*.zip" };
+        return dialog.ShowDialog(Owner) == true ? dialog.FileName : null;
+    }
+
+    public static string? PickModFileOrZip()
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "选择 MOD 压缩包或 MOD 文件",
+            Filter = "MOD (*.zip;*.json;*.dll;*.pck)|*.zip;*.json;*.dll;*.pck|所有文件 (*.*)|*.*",
+        };
+        return dialog.ShowDialog(Owner) == true ? dialog.FileName : null;
+    }
+
+    public static string? PickFolder(string title)
+    {
+        var dialog = new OpenFolderDialog { Title = title };
+        return dialog.ShowDialog(Owner) == true ? dialog.FolderName : null;
+    }
+
+    public static void OpenFolder(string path)
+    {
+        if (!System.IO.Directory.Exists(path)) System.IO.Directory.CreateDirectory(path);
+        Process.Start(new ProcessStartInfo("explorer.exe", $"\"{path}\"") { UseShellExecute = true });
+    }
+
+    /// <summary>Asks for one line of text. Returns null when cancelled or left empty.</summary>
+    public static string? Prompt(string message, string initial = "")
+    {
+        var box = new TextBox { Text = initial, Margin = new Thickness(0, 8, 0, 12), MinWidth = 320 };
+        var ok = new Button { Content = "确定", IsDefault = true, MinWidth = 80, Margin = new Thickness(0, 0, 8, 0) };
+        var cancel = new Button { Content = "取消", IsCancel = true, MinWidth = 80 };
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+        buttons.Children.Add(ok);
+        buttons.Children.Add(cancel);
+        var panel = new StackPanel { Margin = new Thickness(16) };
+        panel.Children.Add(new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap });
+        panel.Children.Add(box);
+        panel.Children.Add(buttons);
+        var window = new Window
+        {
+            Title = Title,
+            Content = panel,
+            SizeToContent = SizeToContent.WidthAndHeight,
+            ResizeMode = ResizeMode.NoResize,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Owner = Owner,
+        };
+        ok.Click += (_, _) => window.DialogResult = true;
+        window.Loaded += (_, _) => { box.Focus(); box.SelectAll(); };
+        return window.ShowDialog() == true && !string.IsNullOrWhiteSpace(box.Text) ? box.Text.Trim() : null;
+    }
+}

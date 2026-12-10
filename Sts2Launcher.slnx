@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Sts2Launcher.Core/Sts2Launcher.Core.csproj" />
+    <Project Path="src/Sts2Launcher.App/Sts2Launcher.App.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Sts2Launcher.Core.Tests/Sts2Launcher.Core.Tests.csproj" />
+  </Folder>
+</Solution>

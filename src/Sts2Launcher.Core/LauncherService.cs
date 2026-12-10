@@ -1,0 +1,171 @@
+using Sts2Launcher.Core.Games;
+using Sts2Launcher.Core.Launch;
+using Sts2Launcher.Core.Mods;
+using Sts2Launcher.Core.State;
+
+namespace Sts2Launcher.Core;
+
+/// <summary>Everything the UI does goes through here, so state changes are saved in one place.</summary>
+public sealed class LauncherService
+{
+    private readonly LauncherStore _store;
+    private readonly object _gate = new();
+
+    public LauncherService(LauncherPaths paths, SteamLibraryLocator? steam = null, ILaunchEnvironment? environment = null)
+    {
+        Paths = paths;
+        _store = new LauncherStore(paths);
+        State = _store.Load();
+        Steam = steam ?? new SteamLibraryLocator();
+        Games = new GameImporter(paths);
+        Mods = new ModLibrary(paths);
+        Launcher = new GameLauncher(Mods, environment);
+        CleanStaging();
+    }
+
+    public LauncherPaths Paths { get; }
+    public LauncherState State { get; }
+    public SteamLibraryLocator Steam { get; }
+    public GameImporter Games { get; }
+    public ModLibrary Mods { get; }
+    public GameLauncher Launcher { get; }
+    public string? SetAsideBrokenStateFile => _store.SetAsideBrokenFile;
+
+    public LaunchProfile SelectedProfile => State.FindProfile(State.SelectedProfileId) ?? State.Profiles[0];
+
+    public void Save()
+    {
+        lock (_gate) _store.Save(State);
+    }
+
+    /// <summary>Adds Steam copies that are not registered yet. Returns how many were added.</summary>
+    public int AddSteamGames()
+    {
+        int added = 0;
+        foreach (var location in Steam.FindGame())
+        {
+            if (State.Games.Any(g => SamePath(g.Directory, location.InstallDirectory))) continue;
+            try
+            {
+                AddGame(Games.FromSteam(location));
+                added++;
+            }
+            catch (GameImportException)
+            {
+                // An incomplete Steam download is not an error worth interrupting the user for.
+            }
+        }
+        return added;
+    }
+
+    public GameRecord AddGame(GameRecord record)
+    {
+        var existing = State.Games.FirstOrDefault(g => SamePath(g.Directory, record.Directory));
+        if (existing != null) return existing;
+        State.Games.Add(record);
+        foreach (var profile in State.Profiles.Where(p => State.FindGame(p.GameId) == null))
+        {
+            profile.GameId = record.Id;
+        }
+        Save();
+        return record;
+    }
+
+    public void RemoveGame(GameRecord record, bool deleteFiles)
+    {
+        if (deleteFiles) Games.DeleteFilesIfOwned(record);
+        State.Games.Remove(record);
+        foreach (var profile in State.Profiles.Where(p => p.GameId == record.Id))
+        {
+            profile.GameId = State.Games.FirstOrDefault()?.Id;
+        }
+        Save();
+    }
+
+    public void RefreshGame(GameRecord record)
+    {
+        var inspection = GameInspector.Inspect(record.Directory);
+        record.Version = inspection.Version ?? record.Version;
+        record.MainAssemblySha256 = inspection.MainAssemblySha256 ?? record.MainAssemblySha256;
+        Save();
+    }
+
+    public LaunchProfile CreateProfile(string name, LaunchProfile? copyFrom = null)
+    {
+        var profile = new LaunchProfile
+        {
+            Id = LauncherStore.NewId(),
+            Name = name,
+            GameId = copyFrom?.GameId ?? State.Games.FirstOrDefault()?.Id,
+            EnabledMods = copyFrom?.EnabledMods.ToList() ?? [],
+            LaunchArguments = copyFrom?.LaunchArguments ?? "",
+            LaunchThroughSteam = copyFrom?.LaunchThroughSteam ?? true,
+        };
+        State.Profiles.Add(profile);
+        State.SelectedProfileId = profile.Id;
+        Save();
+        return profile;
+    }
+
+    public void DeleteProfile(LaunchProfile profile)
+    {
+        if (State.Profiles.Count <= 1) throw new InvalidOperationException("至少要保留一个启动配置。");
+        State.Profiles.Remove(profile);
+        if (State.SelectedProfileId == profile.Id) State.SelectedProfileId = State.Profiles[0].Id;
+        Save();
+    }
+
+    public void SetModEnabled(LaunchProfile profile, string modId, bool enabled)
+    {
+        profile.EnabledMods.RemoveAll(id => id.Equals(modId, StringComparison.OrdinalIgnoreCase));
+        if (enabled) profile.EnabledMods.Add(modId);
+        Save();
+    }
+
+    public void MoveMod(LaunchProfile profile, string modId, int delta)
+    {
+        int index = profile.EnabledMods.FindIndex(id => id.Equals(modId, StringComparison.OrdinalIgnoreCase));
+        int target = index + delta;
+        if (index < 0 || target < 0 || target >= profile.EnabledMods.Count) return;
+        (profile.EnabledMods[index], profile.EnabledMods[target]) = (profile.EnabledMods[target], profile.EnabledMods[index]);
+        Save();
+    }
+
+    /// <summary>Removes a MOD from the library and from every profile that used it.</summary>
+    public void DeleteMod(string modId)
+    {
+        Mods.Remove(modId);
+        foreach (var profile in State.Profiles)
+        {
+            profile.EnabledMods.RemoveAll(id => id.Equals(modId, StringComparison.OrdinalIgnoreCase));
+        }
+        Save();
+    }
+
+    public IReadOnlyList<ProfileIssue> Validate(LaunchProfile profile)
+    {
+        var game = State.FindGame(profile.GameId);
+        var unmanaged = game == null || !Directory.Exists(game.Directory) ? [] : ModDeployer.ListUnmanaged(game.Directory);
+        return ProfileValidator.Validate(profile, game, Mods.List(), unmanaged);
+    }
+
+    public LaunchReport Launch(LaunchProfile profile) => Launcher.Launch(profile, State.FindGame(profile.GameId));
+
+    private void CleanStaging()
+    {
+        try
+        {
+            if (Directory.Exists(Paths.StagingDir)) IO.FileUtil.DeleteDirectory(Paths.StagingDir);
+        }
+        catch (IOException)
+        {
+        }
+        catch (UnauthorizedAccessException)
+        {
+        }
+    }
+
+    private static bool SamePath(string a, string b) =>
+        string.Equals(Path.GetFullPath(a).TrimEnd('\\', '/'), Path.GetFullPath(b).TrimEnd('\\', '/'),
+            OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+}
