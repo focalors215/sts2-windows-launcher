@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Sts2Launcher.Core.Games;
 using Sts2Launcher.Core.Mods;
 using Sts2Launcher.Core.State;
 
@@ -22,12 +23,7 @@ public interface ILaunchEnvironment
 
 public sealed class SystemLaunchEnvironment : ILaunchEnvironment
 {
-    public bool IsGameRunning()
-    {
-        var processes = Process.GetProcessesByName(GameConstants.ProcessName);
-        foreach (var p in processes) p.Dispose();
-        return processes.Length > 0;
-    }
+    public bool IsGameRunning() => GameProcess.IsRunning();
 
     public IReadOnlyList<string> FindSettingsFiles() => GameSettingsFile.Find();
 
@@ -80,6 +76,7 @@ public sealed class GameLauncher
                 : $"无法读取 {file}，没有修改它。");
         }
 
+        GameLayout.Of(game.Directory).EnsureExecutable();
         var startInfo = BuildStartInfo(profile, game);
         _environment.Start(startInfo);
         log.Add("已启动：" + CommandLine(profile, game));
@@ -87,20 +84,24 @@ public sealed class GameLauncher
     }
 
     /// <summary>
-    /// Always starts the exe directly with <c>--force-steam off</c>, so the game runs without the Steam client or a Steam login.
+    /// Always starts the program directly with <c>--force-steam off</c>, so the game runs without the Steam client or a Steam
+    /// login. On macOS that is the executable inside the .app bundle, not "open", so the arguments reach the game.
     /// </summary>
-    public static ProcessStartInfo BuildStartInfo(LaunchProfile profile, GameRecord game) =>
-        new(ExePath(game), BuildArguments(profile))
+    public static ProcessStartInfo BuildStartInfo(LaunchProfile profile, GameRecord game)
+    {
+        var layout = GameLayout.Of(game.Directory);
+        return new ProcessStartInfo(layout.Executable, BuildArguments(profile))
         {
-            WorkingDirectory = game.Directory,
+            WorkingDirectory = layout.IsMacApp ? Path.GetDirectoryName(layout.Executable)! : game.Directory,
             UseShellExecute = false,
         };
+    }
 
     /// <summary>The full command line, as shown in the launch preview.</summary>
     public static string CommandLine(LaunchProfile profile, GameRecord game)
     {
         string arguments = BuildArguments(profile);
-        return $"\"{ExePath(game)}\"" + (arguments.Length > 0 ? " " + arguments : "");
+        return $"\"{GameLayout.Of(game.Directory).Executable}\"" + (arguments.Length > 0 ? " " + arguments : "");
     }
 
     /// <summary>
@@ -126,8 +127,6 @@ public sealed class GameLauncher
 
     public const string ForceSteamOption = "--force-steam";
     public const string RenderingDriverOption = "--rendering-driver";
-
-    private static string ExePath(GameRecord game) => Path.Combine(game.Directory, GameConstants.ExeName);
 
     /// <summary>Splits like the Windows command line: spaces separate, double quotes group.</summary>
     internal static List<string> SplitArguments(string text)

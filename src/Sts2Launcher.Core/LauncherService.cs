@@ -105,7 +105,7 @@ public sealed class LauncherService
             GameId = copyFrom?.GameId ?? State.Games.FirstOrDefault()?.Id,
             EnabledMods = copyFrom?.EnabledMods.ToList() ?? [],
             LaunchArguments = copyFrom?.LaunchArguments ?? "",
-            RenderingDriver = copyFrom?.RenderingDriver ?? "vulkan",
+            RenderingDriver = copyFrom?.RenderingDriver ?? GamePlatform.Current.DefaultRenderingDriver,
         };
         State.Profiles.Add(profile);
         State.SelectedProfileId = profile.Id;

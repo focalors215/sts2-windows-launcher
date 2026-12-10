@@ -57,7 +57,8 @@ public static class FileUtil
         }
         foreach (var file in info.EnumerateFiles())
         {
-            file.Attributes = FileAttributes.Normal;
+            // Changing attributes through a link would change (or fail on) whatever it points at.
+            if (file.LinkTarget == null) file.Attributes = FileAttributes.Normal;
             file.Delete();
         }
         foreach (var dir in info.EnumerateDirectories())

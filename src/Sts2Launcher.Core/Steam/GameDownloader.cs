@@ -24,7 +24,7 @@ public sealed record DownloadMarker(uint AppId, uint DepotId, ulong ManifestId, 
 }
 
 /// <summary>
-/// Downloads the Windows depot of the game from Steam's content servers, the same way the Steam client does,
+/// Downloads this platform's depot of the game from Steam's content servers, the same way the Steam client does,
 /// into the launcher's games folder. Interrupted downloads resume: files already on disk with the right hash are kept.
 /// </summary>
 public sealed class GameDownloader(SteamSession session, LauncherPaths paths)
@@ -46,7 +46,7 @@ public sealed class GameDownloader(SteamSession session, LauncherPaths paths)
         {
             if (callback.Apps.TryGetValue(appId, out var app))
             {
-                return SteamAppInfo.Parse(appId, app.KeyValues, GameConstants.SteamWindowsDepotId);
+                return SteamAppInfo.Parse(appId, app.KeyValues, GamePlatform.Current.SteamDepotId);
             }
         }
         throw new SteamDownloadException("Steam 没有返回游戏信息。可能是账号没有这个游戏，或者 Steam 暂时不可用。");
@@ -61,7 +61,7 @@ public sealed class GameDownloader(SteamSession session, LauncherPaths paths)
         SteamAppInfo app, string branch, ulong? manifestId, IProgress<DownloadProgress>? progress, CancellationToken ct)
     {
         session.EnsureLoggedOn();
-        if (app.DepotId == 0) throw new SteamDownloadException("在游戏信息里找不到 Windows 版的内容包。");
+        if (app.DepotId == 0) throw new SteamDownloadException($"在游戏信息里找不到 {GamePlatform.Current.Name} 版的内容包。");
         var branchInfo = app.FindBranch(branch);
         if (manifestId == null)
         {
@@ -110,10 +110,18 @@ public sealed class GameDownloader(SteamSession session, LauncherPaths paths)
 
         var byPath = new Dictionary<string, DepotManifest.FileData>(StringComparer.OrdinalIgnoreCase);
         var depotFiles = new List<DepotFile>();
+        var links = new List<(string Path, string Target)>();
+        var executables = new List<string>();
         foreach (var f in manifestFiles)
         {
             bool isDir = f.Flags.HasFlag(EDepotFileFlag.Directory);
-            if (f.Flags.HasFlag(EDepotFileFlag.Symlink)) continue;
+            if (f.Flags.HasFlag(EDepotFileFlag.Symlink))
+            {
+                // macOS application bundles contain links; Windows depots do not.
+                if (!OperatingSystem.IsWindows() && !string.IsNullOrEmpty(f.LinkTarget)) links.Add((f.FileName, f.LinkTarget));
+                continue;
+            }
+            if (!isDir && f.Flags.HasFlag(EDepotFileFlag.Executable)) executables.Add(f.FileName);
             depotFiles.Add(new DepotFile(f.FileName, f.TotalSize, f.FileHash ?? [], isDir));
             byPath[f.FileName] = f;
             string local = DepotPlan.LocalPath(target, f.FileName);
@@ -156,6 +164,15 @@ public sealed class GameDownloader(SteamSession session, LauncherPaths paths)
                 Report("正在下载…");
             });
 
+        // Permissions and links come last, so no download ever writes through a link.
+        foreach (string file in executables) UnixFiles.MakeExecutable(DepotPlan.LocalPath(target, file));
+        foreach (var (path, linkTarget) in links)
+        {
+            if (!UnixFiles.TryCreateLink(target, DepotPlan.LocalPath(target, path), linkTarget))
+            {
+                throw new SteamDownloadException($"清单里有不安全的链接：{path} → {linkTarget}");
+            }
+        }
         Report("下载完成");
     }
 

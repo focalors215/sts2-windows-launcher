@@ -336,12 +336,7 @@ public sealed class SaveSnapshots
         return text.Length == 0 ? fallback : text;
     }
 
-    private static bool IsGameRunning()
-    {
-        var processes = Process.GetProcessesByName(GameConstants.ProcessName);
-        foreach (var p in processes) p.Dispose();
-        return processes.Length > 0;
-    }
+    private static bool IsGameRunning() => GameProcess.IsRunning();
 }
 
 /// <summary>Standard CRC-32 (the one ZIP uses).</summary>

@@ -49,7 +49,7 @@ public sealed class LaunchProfile
     public string LaunchArguments { get; set; } = "";
 
     /// <summary>Godot rendering driver passed as --rendering-driver; empty lets the game decide.</summary>
-    public string RenderingDriver { get; set; } = "vulkan";
+    public string RenderingDriver { get; set; } = GamePlatform.Current.DefaultRenderingDriver;
 }
 
 public sealed class LauncherState

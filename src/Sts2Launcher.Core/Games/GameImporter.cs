@@ -50,15 +50,25 @@ public sealed class GameImporter
         {
             SafeZip.Extract(zipPath, staging, SafeZip.Limits.Game, progress, cancellationToken);
             string root = GameInspector.FindGameRoot(staging)
-                ?? throw new GameImportException($"压缩包里没有找到 {GameConstants.ExeName}，这不像是电脑版游戏。");
+                ?? throw new GameImportException(
+                    $"压缩包里没有找到 {(GamePlatform.Current.IsMac ? GameConstants.MacAppName : GameConstants.ExeName)}，这不像是 {GamePlatform.Current.Name} 版游戏。");
             var inspection = GameInspector.Inspect(root);
             if (!inspection.IsValid) throw new GameImportException(string.Join("\n", inspection.Problems));
 
             string id = LauncherStore.NewId();
             string destination = Path.Combine(_paths.GamesDir, id);
             Directory.CreateDirectory(_paths.GamesDir);
-            Directory.Move(root, destination);
-            // Lets Steamworks initialise for a copy outside Steam's library instead of relaunching the Steam copy.
+            // A game root that is itself the bundle keeps its name, inside the new folder.
+            if (root.EndsWith(".app", StringComparison.OrdinalIgnoreCase))
+            {
+                Directory.CreateDirectory(destination);
+                Directory.Move(root, Path.Combine(destination, Path.GetFileName(root)));
+            }
+            else
+            {
+                Directory.Move(root, destination);
+            }
+            GameLayout.Of(destination).EnsureExecutable();
 
             var record = NewRecord(inspection with { Directory = destination }, GameSource.Imported,
                 name ?? $"导入 {inspection.DisplayVersion}", inspection.Branch);

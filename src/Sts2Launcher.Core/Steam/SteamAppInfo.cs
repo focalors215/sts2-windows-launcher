@@ -23,7 +23,7 @@ public sealed record SteamAppInfo(uint AppId, string? Name, uint DepotId, IReadO
     public SteamBranch? FindBranch(string name) =>
         Branches.FirstOrDefault(b => string.Equals(b.Name, name, StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>Reads app info as returned by PICSGetProductInfo. Picks the Windows depot.</summary>
+    /// <summary>Reads app info as returned by PICSGetProductInfo. Picks the depot for the current platform.</summary>
     public static SteamAppInfo Parse(uint appId, KeyValue appInfo, uint preferredDepotId)
     {
         string? name = Value(appInfo["common"]["name"]);
@@ -59,7 +59,7 @@ public sealed record SteamAppInfo(uint AppId, string? Name, uint DepotId, IReadO
         {
             if (!uint.TryParse(child.Name, out uint id)) continue;
             string? os = Value(child["config"]["oslist"]);
-            if (os != null && os.Contains("windows", StringComparison.OrdinalIgnoreCase) && child["manifests"] != KeyValue.Invalid)
+            if (os != null && os.Contains(GamePlatform.Current.SteamOsName, StringComparison.OrdinalIgnoreCase) && child["manifests"] != KeyValue.Invalid)
             {
                 return id;
             }

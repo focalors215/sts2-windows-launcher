@@ -15,7 +15,7 @@ public sealed record GameInspection(
     public string DisplayVersion => Version ?? "未知版本";
 }
 
-/// <summary>Checks that a folder holds a runnable Windows copy of the game and reads its version.</summary>
+/// <summary>Checks that a folder holds a copy of the game that runs on this platform and reads its version.</summary>
 public static class GameInspector
 {
     public static GameInspection Inspect(string directory, bool computeHash = true)
@@ -25,28 +25,38 @@ public static class GameInspector
         {
             return new GameInspection(directory, false, ["文件夹不存在。"], null, null, null, null);
         }
+        var platform = GamePlatform.Current;
+        var layout = GameLayout.Of(directory);
 
         if (File.Exists(Path.Combine(directory, GameConstants.AndroidBodyManifestName)))
         {
-            problems.Add("这是安卓专用的游戏包（贴图和 Windows 运行库已被删除），电脑上无法运行。请使用电脑版游戏文件。");
+            problems.Add("这是安卓专用的游戏包（贴图和电脑版运行库已被删除），电脑上无法运行。请使用电脑版游戏文件。");
         }
-        if (!File.Exists(Path.Combine(directory, GameConstants.ExeName)))
+        if (layout.IsMacApp != platform.IsMac)
         {
-            problems.Add($"缺少 {GameConstants.ExeName}。");
+            problems.Add(platform.IsMac
+                ? "这是 Windows 版游戏，Mac 上无法运行。请使用 macOS 版游戏文件。"
+                : "这是 macOS 版游戏，Windows 上无法运行。请使用 Windows 版游戏文件。");
         }
-        if (!File.Exists(Path.Combine(directory, GameConstants.PckName)))
+        if (!File.Exists(layout.Executable))
         {
-            problems.Add($"缺少 {GameConstants.PckName}。");
+            problems.Add($"缺少 {Relative(layout.Executable)}。");
         }
-        string dll = Path.Combine(directory, GameConstants.DataDirName, GameConstants.MainAssemblyName);
+        if (!File.Exists(layout.PckPath))
+        {
+            problems.Add($"缺少 {Relative(layout.PckPath)}。");
+        }
+        string dll = layout.MainAssembly;
         bool hasDll = File.Exists(dll);
         if (!hasDll)
         {
-            problems.Add($"缺少 {GameConstants.DataDirName}\\{GameConstants.MainAssemblyName}。");
+            problems.Add($"缺少 {Relative(dll)}。");
         }
 
+        string Relative(string path) => Path.GetRelativePath(directory, path);
+
         string? version = null, commit = null, branch = null;
-        string releaseInfo = Path.Combine(directory, GameConstants.ReleaseInfoName);
+        string releaseInfo = layout.ReleaseInfoPath;
         if (File.Exists(releaseInfo))
         {
             try
@@ -70,13 +80,16 @@ public static class GameInspector
     public static string? FindGameRoot(string extractedRoot, int maxDepth = 3)
     {
         if (File.Exists(Path.Combine(extractedRoot, GameConstants.ExeName))
-            || File.Exists(Path.Combine(extractedRoot, GameConstants.AndroidBodyManifestName)))
+            || File.Exists(Path.Combine(extractedRoot, GameConstants.AndroidBodyManifestName))
+            || GameLayout.FindAppBundle(extractedRoot) != null)
         {
             return extractedRoot;
         }
         if (maxDepth == 0) return null;
         foreach (string dir in Directory.EnumerateDirectories(extractedRoot))
         {
+            // Finder adds this folder of metadata to the zips it makes.
+            if (Path.GetFileName(dir) == "__MACOSX") continue;
             string? found = FindGameRoot(dir, maxDepth - 1);
             if (found != null) return found;
         }
