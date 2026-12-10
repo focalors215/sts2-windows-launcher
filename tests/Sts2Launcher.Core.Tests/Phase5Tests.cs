@@ -1,3 +1,4 @@
+using Sts2Launcher.Core.Lan;
 using Sts2Launcher.Core.Mods;
 using Sts2Launcher.Core.State;
 using Sts2LauncherLan;
@@ -20,7 +21,8 @@ public class BuiltinModTests
         Assert.True(mod!.Manifest.HasDll);
         Assert.True(File.Exists(Path.Combine(mod.Directory, "sts2launcher_lan.dll")));
         Assert.Equal(ModSourceKind.Builtin, first.ModSources.Get("sts2launcher_lan")!.Kind);
-        Assert.Single(first.BuiltinModsInstalled);
+        Assert.Equal(2, first.BuiltinModsInstalled.Count);
+        Assert.NotNull(first.Mods.Find(LauncherService.ToolsModId));
 
         Assert.Empty(new LauncherService(paths).BuiltinModsInstalled);
 
@@ -53,4 +55,40 @@ public class LanEndpointTests
     [InlineData("a b", "1")]
     public void Rejects(string hostText, string portText) =>
         Assert.False(Endpoint.TryParse(hostText, portText, 33771, out _, out _, out string error) || error.Length == 0);
+}
+
+public class LanSettingsTests
+{
+    [Theory]
+    [InlineData("小明", 6863101390720938074UL)] // same as the Android launcher's custom player ID hash
+    [InlineData(" 12345 ", 12345UL)]
+    public void NamesMapToAndroidCompatibleIds(string name, ulong id) => Assert.Equal(id, LanIdentity.PeerIdFor(name));
+
+    [Fact]
+    public void NoNameMeansRandomIdAndNamesAreShort()
+    {
+        Assert.Null(LanIdentity.PeerIdFor("  "));
+        Assert.Equal(32, LanIdentity.NormalizeName(new string('a', 40)).Length);
+        Assert.Equal("玩家 0042", LanIdentity.DefaultName(990042, chinese: true));
+        Assert.True(LanIdentity.NewRandomPeerId() > LanIdentity.ReservedMax);
+    }
+
+    [Fact]
+    public void LauncherEditsKeepTheModsOwnFields()
+    {
+        using var temp = new TempDir();
+        File.WriteAllText(Path.Combine(temp.Path, LanIdentity.SettingsFileName), "{\"peer_id\":\"987654321\",\"last_host\":\"10.0.0.2\",\"last_port\":40000}");
+        var file = LanSettingsFile.Load(temp.Path);
+        Assert.Equal(987654321UL, file.PeerId);
+        file.PlayerName = "小明";
+        file.CompatibilityModNames = ["AndroidOnlyMod", " ", "AndroidOnlyMod"];
+        file.Save();
+
+        var again = LanSettingsFile.Load(temp.Path);
+        Assert.Equal("小明", again.PlayerName);
+        Assert.Equal(["AndroidOnlyMod"], again.CompatibilityModNames);
+        Assert.Equal(6863101390720938074UL, again.PeerId);
+        Assert.Equal(987654321UL, again.RandomPeerId);
+        Assert.Contains("10.0.0.2", File.ReadAllText(file.FilePath));
+    }
 }

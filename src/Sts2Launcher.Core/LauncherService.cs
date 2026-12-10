@@ -177,6 +177,36 @@ public sealed class LauncherService
 
     public SaveTarget SelectedSaves() => SavesOf(SelectedProfile);
 
+    public Lan.LanSettingsFile LanSettings() => Lan.LanSettingsFile.Load(_environment.UserDataDir);
+
+    public const string ToolsModId = "sts2launcher_tools";
+    public const string UnlockAllFlag = "sts2launcher_unlock_all.flag";
+
+    /// <summary>
+    /// Asks the tools MOD to unlock everything the next time this profile's saves load: snapshots the saves first,
+    /// leaves a flag file in them and enables the tools MOD for the profile. Returns lines for the log.
+    /// </summary>
+    public IReadOnlyList<string> RequestUnlockAll(LaunchProfile profile)
+    {
+        if (Mods.Find(ToolsModId) == null)
+        {
+            throw new InvalidOperationException("MOD 库里没有“启动器工具”MOD（启动器自带）。重新打开启动器会自动放回；如果是你删掉的，请先恢复它。");
+        }
+        var saves = SavesOf(profile);
+        var log = new List<string>();
+        var snapshot = saves.Snapshots(() => _environment.IsGameRunning()).Create("before-unlock-all");
+        if (snapshot != null) log.Add($"已先拍存档快照：{snapshot.CreatedText}，需要时可以在“存档”页恢复。");
+        Directory.CreateDirectory(saves.Folder);
+        File.WriteAllText(Path.Combine(saves.Folder, UnlockAllFlag), "Requested by Sts2Launcher. Removed by the sts2launcher_tools MOD once applied.\n");
+        if (!profile.EnabledMods.Contains(ToolsModId, StringComparer.OrdinalIgnoreCase))
+        {
+            SetModEnabled(profile, ToolsModId, true);
+            log.Add($"已在“{profile.Name}”里启用“启动器工具”MOD。");
+        }
+        log.Add($"下次用“{profile.Name}”启动游戏、进入主菜单时会全部解锁（{saves.Label}）。");
+        return log;
+    }
+
     public LaunchReport Launch(LaunchProfile profile) => Launcher.Launch(profile, State.FindGame(profile.GameId));
 
     private void CleanStaging()

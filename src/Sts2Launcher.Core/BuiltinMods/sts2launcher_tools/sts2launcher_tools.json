@@ -1,0 +1,10 @@
+{
+  "id": "sts2launcher_tools",
+  "name": "启动器工具",
+  "author": "Sts2WindowsLauncher",
+  "description": "执行启动器里发起的操作，例如“全部解锁”。不改变游戏玩法。",
+  "version": "1.0.0",
+  "has_pck": false,
+  "has_dll": true,
+  "affects_gameplay": false
+}

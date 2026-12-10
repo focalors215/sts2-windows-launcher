@@ -1,3 +1,4 @@
+using System.IO;
 using System.Collections.ObjectModel;
 using System.Windows;
 using Sts2Launcher.Core;
@@ -72,6 +73,7 @@ public sealed class MainViewModel : ObservableObject
         _service = service;
         Saves = new SavesViewModel(service, webDav, AppendLog);
         Logs = new LogsViewModel(service, ai, AppendLog);
+        Lan = new LanViewModel(service, AppendLog);
         Steam = new SteamViewModel(service, steam, OnGameDownloaded, AppendLog);
         Workshop = new WorkshopViewModel(service, steam, OnModsInstalled, AppendLog);
         Nexus = new NexusViewModel(service, nexusKeys, OnModsInstalled, AppendLog);
@@ -80,6 +82,7 @@ public sealed class MainViewModel : ObservableObject
         _selectedProfile = service.SelectedProfile;
 
         LaunchCommand = new RelayCommand(Launch, () => !IsBusy);
+        UnlockAllCommand = new RelayCommand(UnlockAll, () => !IsBusy);
         NewProfileCommand = new RelayCommand(() => AddProfile(copy: false), () => !IsBusy);
         CopyProfileCommand = new RelayCommand(() => AddProfile(copy: true), () => !IsBusy && SelectedProfile != null);
         RenameProfileCommand = new RelayCommand(RenameProfile, () => SelectedProfile != null);
@@ -126,6 +129,8 @@ public sealed class MainViewModel : ObservableObject
     public NexusViewModel Nexus { get; }
     public SavesViewModel Saves { get; }
     public LogsViewModel Logs { get; }
+    public LanViewModel Lan { get; }
+    public RelayCommand UnlockAllCommand { get; }
     public ObservableCollection<LaunchProfile> Profiles { get; }
     public ObservableCollection<GameRecord> Games { get; }
     public ObservableCollection<ModRow> Mods { get; } = [];
@@ -601,6 +606,25 @@ public sealed class MainViewModel : ObservableObject
         Raise(nameof(IsolatedSaves));
         Raise(nameof(CommandPreview));
         Raise(nameof(ProfileSummary));
+    }
+
+    private void UnlockAll()
+    {
+        var profile = SelectedProfile;
+        if (profile == null) return;
+        var saves = _service.SavesOf(profile);
+        if (!Dialogs.Confirm($"给“{profile.Name}”（{saves.Label}）全部解锁吗？\n\n会解锁全部角色、卡牌、遗物、药水、事件、怪物图鉴、纪元和进阶等级，用的是游戏自带的开发者命令。下次用这个配置启动、进入主菜单时生效，进行中的冒险不受影响。\n\n解锁前会先拍一个存档快照，不满意可以在“存档”页恢复。")) return;
+        try
+        {
+            foreach (string line in _service.RequestUnlockAll(profile)) AppendLog(line);
+            RefreshMods();
+            RefreshProfileDetails();
+            Saves.Refresh();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException)
+        {
+            Dialogs.Error(ex.Message);
+        }
     }
 
     private void OnModsInstalled()

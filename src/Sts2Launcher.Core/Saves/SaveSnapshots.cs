@@ -20,6 +20,7 @@ public sealed record SaveSnapshot(string Id, string FilePath, DateTimeOffset Cre
         "before-steam-pull" => "下载 Steam 云存档前",
         "before-webdav-pull" => "下载 WebDAV 存档前",
         "before-launch" => "启动游戏前",
+        "before-unlock-all" => "全部解锁前",
         _ => Reason,
     };
 }
