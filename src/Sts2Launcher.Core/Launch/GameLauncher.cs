@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Sts2Launcher.Core.Games;
 using Sts2Launcher.Core.Mods;
+using Sts2Launcher.Core.Saves;
 using Sts2Launcher.Core.State;
 
 namespace Sts2Launcher.Core.Launch;
@@ -17,6 +18,10 @@ public sealed record LaunchReport(IReadOnlyList<string> Log, IReadOnlyList<Profi
 public interface ILaunchEnvironment
 {
     bool IsGameRunning();
+
+    /// <summary>The game's user folder, %APPDATA%\SlayTheSpire2.</summary>
+    string UserDataDir { get; }
+
     IReadOnlyList<string> FindSettingsFiles();
     void Start(ProcessStartInfo startInfo);
 }
@@ -24,6 +29,8 @@ public interface ILaunchEnvironment
 public sealed class SystemLaunchEnvironment : ILaunchEnvironment
 {
     public bool IsGameRunning() => GameProcess.IsRunning();
+
+    public string UserDataDir => GameSettingsFile.DefaultUserDataDir();
 
     public IReadOnlyList<string> FindSettingsFiles() => GameSettingsFile.Find();
 
@@ -57,6 +64,15 @@ public sealed class GameLauncher
         if (errors.Count > 0 || game == null) throw new LaunchBlockedException(errors);
 
         var log = new List<string>();
+        try
+        {
+            string? switched = new SaveSlots(_environment.UserDataDir).Activate(SaveSlots.OwnerOf(profile));
+            if (switched != null) log.Add(switched);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            throw new LaunchBlockedException(["切换存档失败：" + ex.Message]);
+        }
         var byId = installed.ToDictionary(m => m.Id, StringComparer.OrdinalIgnoreCase);
         var mods = profile.EnabledMods.Select(id => byId[id]).ToList();
 

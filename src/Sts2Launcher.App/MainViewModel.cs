@@ -70,7 +70,7 @@ public sealed class MainViewModel : ObservableObject
     public MainViewModel(LauncherService service, SteamService steam, NexusKeyStore nexusKeys, WebDavService webDav, LlmSettingsStore ai)
     {
         _service = service;
-        Saves = new SavesViewModel(service.Paths, webDav, AppendLog);
+        Saves = new SavesViewModel(service, webDav, AppendLog);
         Logs = new LogsViewModel(service, ai, AppendLog);
         Steam = new SteamViewModel(service, steam, OnGameDownloaded, AppendLog);
         Workshop = new WorkshopViewModel(service, steam, OnModsInstalled, AppendLog);
@@ -163,7 +163,31 @@ public sealed class MainViewModel : ObservableObject
             RaiseProfileFields();
             RefreshMods();
             RefreshProfileDetails();
+            OnSavesChanged();
         }
+    }
+
+    /// <summary>The selected profile now uses its own saves instead of the shared ones (or back).</summary>
+    public bool IsolatedSaves
+    {
+        get => SelectedProfile?.IsolatedSaves ?? false;
+        set
+        {
+            if (SelectedProfile == null || SelectedProfile.IsolatedSaves == value) return;
+            SelectedProfile.IsolatedSaves = value;
+            _service.Save();
+            Raise();
+            AppendLog(value
+                ? $"“{SelectedProfile.Name}”改为独立存档：下次用它启动时换上它自己的存档（第一次是新存档），共用存档原样保留。"
+                : $"“{SelectedProfile.Name}”改为共用存档：它的独立存档会保留，改回独立存档时还能继续用。");
+            OnSavesChanged();
+        }
+    }
+
+    private void OnSavesChanged()
+    {
+        Saves?.OnProfileChanged();
+        Steam?.OnProfileChanged();
     }
 
     /// <summary>The game chosen for the selected profile.</summary>
@@ -305,7 +329,7 @@ public sealed class MainViewModel : ObservableObject
     {
         var profile = SelectedProfile;
         if (profile == null) return;
-        if (!await Saves.BeforeLaunchAsync())
+        if (!await Saves.BeforeLaunchAsync(profile))
         {
             AppendLog("已取消启动。");
             return;
@@ -315,7 +339,8 @@ public sealed class MainViewModel : ObservableObject
             var report = _service.Launch(profile);
             foreach (string line in report.Log) AppendLog(line);
             foreach (var warning in report.Warnings) AppendLog(warning.ToString());
-            Saves.AfterLaunch();
+            Saves.AfterLaunch(profile);
+            OnSavesChanged();
         }
         catch (LaunchBlockedException blocked)
         {
@@ -573,6 +598,7 @@ public sealed class MainViewModel : ObservableObject
         Raise(nameof(ProfileGame));
         Raise(nameof(LaunchArguments));
         Raise(nameof(RenderingDriver));
+        Raise(nameof(IsolatedSaves));
         Raise(nameof(CommandPreview));
         Raise(nameof(ProfileSummary));
     }

@@ -71,14 +71,14 @@ public sealed class WebDavService(LauncherPaths paths, ISecretProtector protecto
     public WebDavClient Client(WebDavSettings settings) => new(settings.Url, settings.Username.Trim(), Password.Load());
 
     /// <summary>A sync between the offline save folder and the configured slot. Dispose the client when done.</summary>
-    public (CloudSync Sync, WebDavClient Client) Sync(WebDavSettings settings)
+    public (CloudSync Sync, WebDavClient Client) Sync(WebDavSettings settings, Saves.SaveTarget saves)
     {
         if (!IsConfigured(settings)) throw new WebDavException("还没有设置 WebDAV。");
         var client = Client(settings);
-        var remote = new WebDavRemote(client, settings.Slot);
-        var snapshots = SteamService.Snapshots(paths);
-        string state = Path.Combine(Folder, "state", remote.Slot);
-        var sync = new CloudSync(remote, SteamService.SaveFolder(), state, settings.IncludeSettings,
+        var remote = new WebDavRemote(client, WebDavRemote.SanitizeSlot(settings.Slot) + saves.RemoteSlotSuffix);
+        var snapshots = saves.Snapshots();
+        string state = Path.Combine(Folder, "state", remote.Slot + saves.StateSuffix);
+        var sync = new CloudSync(remote, saves.Folder, state, settings.IncludeSettings,
             () => snapshots.Create("before-webdav-pull")?.FilePath);
         return (sync, client);
     }

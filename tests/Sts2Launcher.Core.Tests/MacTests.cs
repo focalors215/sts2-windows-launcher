@@ -113,7 +113,7 @@ public sealed class MacGameTests : IDisposable
     public void LaunchRunsTheBundleExecutableWithModsBesideIt()
     {
         var paths = new LauncherPaths(_temp.Sub("data"));
-        var environment = new RecordingEnvironment();
+        var environment = new RecordingEnvironment(_temp.Sub("userdata"));
         var service = new LauncherService(paths, new SteamLibraryLocator(() => null), environment);
         var game = service.AddGame(service.Games.FromFolder(MacFiles.Game(_temp.Sub("game"))));
         service.Mods.Import(TestFiles.Mod(_temp.Sub("alpha"), "alpha"), replaceExisting: false);
@@ -207,8 +207,9 @@ public sealed class MacGameTests : IDisposable
         Assert.Equal(2868842u, SteamAppInfo.Parse(GameConstants.SteamAppId, root, preferredDepotId: 1).DepotId);
     }
 
-    private sealed class RecordingEnvironment : ILaunchEnvironment
+    private sealed class RecordingEnvironment(string userDataDir) : ILaunchEnvironment
     {
+        public string UserDataDir => userDataDir;
         public System.Diagnostics.ProcessStartInfo? Started { get; private set; }
         public bool IsGameRunning() => false;
         public IReadOnlyList<string> FindSettingsFiles() => [];

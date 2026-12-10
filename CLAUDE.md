@@ -57,6 +57,7 @@ Three projects:
   - `LogTools` exposes exactly two read-only tools, `search_logs` and `read_lines`, addressed by catalog id (never by raw path). Tool names and arguments match the Android version.
   - `ChatSession` drives any OpenAI-compatible Chat Completions endpoint, non-streaming.
 - **Built-in MODs** (`Mods/BuiltinMods.cs`): files under `BuiltinMods/<folder>/` are embedded resources; `LauncherService` installs each into the MOD library at startup (source kind `Builtin`), updates it when its version changes, and remembers versions in `builtin-mods.json` so a MOD the user deleted stays deleted.
+- **Per-profile saves** (`Saves/SaveSlots.cs`): the game always uses `default\1`; a profile with `IsolatedSaves` gets its own folder by swapping folders at launch (`GameLauncher.Launch` → `SaveSlots.Activate`), parking the others in `%APPDATA%\SlayTheSpire2\sts2launcher-profiles\<owner>` with `active.txt` naming the current owner. Do not switch to `--clientId` or path patches instead: the local player ID must stay 1 (the ENet host's net ID) or multiplayer saves fail `RunManager.CanonicalizeSave`. Save features take a `SaveTarget` (`LauncherService.SavesOf(profile)`), resolved at use time because launching moves folders; isolated saves get their own snapshot dir, sync baselines and WebDAV slot suffix.
 - Secrets (Steam refresh token, Nexus key, WebDAV password, AI key) are each stored through `IO/SecretFile` and `ISecretProtector`. They never go into JSON settings files.
 
 ### App
@@ -68,7 +69,7 @@ Three projects:
 ### In-game MODs (`mods/`)
 
 - `mods/Sts2LauncherLan` (net9.0, Harmony patches) is the LAN multiplayer MOD. It references the game's `sts2.dll`/`0Harmony.dll` from `STS2_REFERENCE_DIR`, so it is not in the solution or CI. Rebuild with `mods/build-mods.sh` (or `.ps1`; extra args such as `--no-restore` pass through to `dotnet build`), which copies the DLL into `src/Sts2Launcher.Core/BuiltinMods/sts2launcher_lan/`. Bump the version in `sts2launcher_lan.json` when the DLL changes, or installed copies will not update.
-- The game (with `--force-steam off`) already hosts over ENet on port 33771 (host net ID 1); its join screen only connected to 127.0.0.1 with client ID 1000. The MOD prefixes `NJoinFriendScreen.FastMpJoin` with an IP/port form, joins via `JoinGameAsync(new ENetClientConnectionInitializer(peerId, host, port))` with a persistent random peer ID (`user://sts2launcher_lan.json`), and postfixes both `StartHostAsync` methods to show local IPv4 addresses. Members are patched by name, so check them against each new game version.
+- The game (with `--force-steam off`) already hosts over ENet on port 33771 (host net ID 1); its join screen only connected to 127.0.0.1 with client ID 1000. The MOD prefixes `NJoinFriendScreen.FastMpJoin` with an IP/port form, joins via `JoinGameAsync(new ENetClientConnectionInitializer(peerId, host, port))` with a persistent random peer ID (`user://sts2launcher_lan.json`), postfixes both `StartHostAsync` methods to show local IPv4 addresses, and during `ProgressSaveManager.UpdateWithRunData` reports the game's net ID as the local player ID so clients get post-run progress. Members are patched by name, so check them against each new game version.
 - `Endpoint.cs` is pure logic and is also compiled into the tests. Never commit game files or decompiled game code.
 
 ## Roadmap context
@@ -79,6 +80,7 @@ The work follows agreed phases:
 2. Steam login, downloads and cloud saves.
 3. Workshop and NexusMods.
 4. Snapshots, WebDAV and logs/AI.
-5. In-game features as PC MODs: LAN play done (needs real two-PC testing). Per-profile save isolation is still open.
+5. In-game features as PC MODs: LAN play done (needs real two-PC testing). Per-profile save isolation done.
+6. Candidates from the Android comparison: LAN extras (custom player ID, compatibility MOD names, room size), unlock-all, launcher update check, quick restart.
 
 Steam, Workshop, WebDAV and AI features are covered only by fakes in tests, not against real services.
