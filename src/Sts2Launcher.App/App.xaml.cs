@@ -38,7 +38,9 @@ public partial class App : Application
             var protector = new DpapiProtector();
             _steam = new SteamService(_paths, protector);
             var nexusKeys = new NexusKeyStore(Path.Combine(_paths.DataRoot, "nexus", "apikey.dat"), protector);
-            var viewModel = new MainViewModel(service, _steam, nexusKeys);
+            var webDav = new Sts2Launcher.Core.WebDav.WebDavService(_paths, protector);
+            var ai = new Sts2Launcher.Core.Llm.LlmSettingsStore(Path.Combine(_paths.DataRoot, "ai"), protector);
+            var viewModel = new MainViewModel(service, _steam, nexusKeys, webDav, ai);
             var window = new MainWindow { DataContext = viewModel };
             MainWindow = window;
             window.Show();

@@ -16,9 +16,11 @@ public sealed record CloudSyncResult(int Transferred, int Unchanged, string? Bac
 /// <summary>
 /// Pulls Steam Cloud saves into a local account folder and pushes local saves back, never silently overwriting a change:
 /// a file changed on both sides since the last sync is a conflict unless the user forces one direction.
-/// Before a pull overwrites anything, the local saves are zipped into a backup.
+/// Before a pull overwrites anything, the local saves are backed up: through <paramref name="backup"/> (a save snapshot)
+/// when given, otherwise into a zip in the state folder.
 /// </summary>
-public sealed class CloudSync(ICloudRemote remote, string accountRoot, string stateDir, bool includeSettings = false)
+public sealed class CloudSync(
+    ICloudRemote remote, string accountRoot, string stateDir, bool includeSettings = false, Func<string?>? backup = null)
 {
     public string AccountRoot { get; } = Path.GetFullPath(accountRoot);
     private string BaselineFile => Path.Combine(stateDir, "baseline.json");
@@ -46,7 +48,7 @@ public sealed class CloudSync(ICloudRemote remote, string accountRoot, string st
             return new CloudSyncResult(0, remoteFiles.Count, null);
         }
 
-        string? backup = local.Count > 0 ? await Task.Run(() => Backup(local, "pull"), ct) : null;
+        string? backupFile = local.Count > 0 ? await Task.Run(() => backup != null ? backup() : Backup(local, "pull"), ct) : null;
         string staging = Path.Combine(stateDir, "staging-" + Guid.NewGuid().ToString("N"));
         try
         {
@@ -72,7 +74,7 @@ public sealed class CloudSync(ICloudRemote remote, string accountRoot, string st
             if (Directory.Exists(staging)) FileUtil.DeleteDirectory(staging);
         }
         SaveBaseline(ScanLocal(ct), remoteFiles);
-        return new CloudSyncResult(downloads.Count, remoteFiles.Count - downloads.Count, backup);
+        return new CloudSyncResult(downloads.Count, remoteFiles.Count - downloads.Count, backupFile);
     }
 
     /// <summary>Uploads local files that changed since the last sync. With <paramref name="force"/>, local wins every conflict.</summary>

@@ -68,12 +68,17 @@ public sealed class SteamService(LauncherPaths paths, ISecretProtector protector
 
     public static string OfflineSaveFolder(string userDataDir) => Path.Combine(userDataDir, "default", "1");
 
+    /// <summary>Snapshots of the offline save folder, kept in the launcher's data folder.</summary>
+    public static Saves.SaveSnapshots Snapshots(LauncherPaths paths) => new(SaveFolder(), Path.Combine(paths.DataRoot, "snapshots"));
+
     public CloudSync CloudSync(bool includeSettings)
     {
         var session = RequireSession();
         ulong id = SteamId64!.Value;
         string state = Path.Combine(paths.DataRoot, "steam", "cloud", id.ToString(System.Globalization.CultureInfo.InvariantCulture));
-        return new CloudSync(new SteamCloudRemote(session, includeSettings), SaveFolder(), state, includeSettings);
+        var snapshots = Snapshots(paths);
+        return new CloudSync(new SteamCloudRemote(session, includeSettings), SaveFolder(), state, includeSettings,
+            () => snapshots.Create("before-steam-pull")?.FilePath);
     }
 
     public async ValueTask DisposeAsync() => await DropSessionAsync();

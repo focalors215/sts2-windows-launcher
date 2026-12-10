@@ -10,4 +10,6 @@ public partial class MainWindow : Window
     }
 
     public void ShowNexusTab() => Tabs.SelectedItem = NexusTab;
+
+    private void ConversationBox_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e) => ConversationBox.ScrollToEnd();
 }

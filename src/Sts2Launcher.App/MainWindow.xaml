@@ -414,6 +414,190 @@
                 </DockPanel>
             </TabItem>
 
+            <!-- ===== 存档 ===== -->
+            <TabItem Header="存档">
+                <DockPanel Margin="16" DataContext="{Binding Saves}">
+                    <Border DockPanel.Dock="Bottom" Padding="0,8,0,0"
+                            Visibility="{Binding IsWorking, Converter={StaticResource BoolToVisibility}}">
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Content="取消" Command="{Binding CancelCommand}" Margin="8,0,0,0" />
+                            <TextBlock DockPanel.Dock="Top" Text="{Binding WorkText}" Margin="0,0,0,4" TextTrimming="CharacterEllipsis" />
+                            <ProgressBar Height="10" IsIndeterminate="True" />
+                        </DockPanel>
+                    </Border>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="16" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <!-- Snapshots -->
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Top">
+                                <TextBlock Style="{StaticResource SectionTitle}" Text="存档快照" />
+                                <TextBlock Style="{StaticResource Hint}"
+                                           Text="快照是整个存档文件夹的完整备份。下载云存档或 WebDAV 存档前、恢复快照前会自动拍一个。恢复时会先检查快照是否完整，不完整就不会动你的存档。" />
+                                <TextBox Text="{Binding SaveFolder, Mode=OneWay}" IsReadOnly="True" Margin="0,0,0,6" />
+                                <WrapPanel>
+                                    <Button Content="立即拍快照" Command="{Binding TakeSnapshotCommand}" />
+                                    <Button Content="恢复所选" Command="{Binding RestoreCommand}" />
+                                    <Button Content="删除所选" Command="{Binding DeleteCommand}" />
+                                    <Button Content="刷新" Command="{Binding RefreshCommand}" />
+                                </WrapPanel>
+                                <WrapPanel Margin="0,0,0,6">
+                                    <TextBlock Text="最多保留" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                    <ComboBox Width="60" ItemsSource="{Binding RetentionChoices}" SelectedItem="{Binding Retention}" />
+                                    <TextBlock Text="个快照" VerticalAlignment="Center" Margin="6,0,12,0" />
+                                    <Button Content="打开快照文件夹" Command="{Binding OpenSnapshotFolderCommand}" />
+                                    <Button Content="打开存档文件夹" Command="{Binding OpenSaveFolderCommand}" />
+                                </WrapPanel>
+                            </StackPanel>
+                            <ListView ItemsSource="{Binding Snapshots}" SelectedItem="{Binding Selected}">
+                                <ListView.View>
+                                    <GridView>
+                                        <GridViewColumn Header="时间" Width="140" DisplayMemberBinding="{Binding CreatedText}" />
+                                        <GridViewColumn Header="原因" Width="150" DisplayMemberBinding="{Binding ReasonText}" />
+                                        <GridViewColumn Header="文件数" Width="55" DisplayMemberBinding="{Binding FileCount}" />
+                                        <GridViewColumn Header="大小" Width="70" DisplayMemberBinding="{Binding SizeText}" />
+                                    </GridView>
+                                </ListView.View>
+                            </ListView>
+                        </DockPanel>
+
+                        <!-- WebDAV -->
+                        <DockPanel Grid.Column="2">
+                            <StackPanel DockPanel.Dock="Top">
+                                <TextBlock Style="{StaticResource SectionTitle}" Text="WebDAV 存档同步" />
+                                <TextBlock Style="{StaticResource Hint}"
+                                           Text="用坚果云、Nextcloud、群晖等 WebDAV 网盘同步存档。和安卓版用同样的文件夹结构，手机和电脑填同一个“同步名称”就能互相同步。" />
+                                <Grid Margin="0,0,0,4">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
+                                    </Grid.RowDefinitions>
+                                    <TextBlock Text="模式" VerticalAlignment="Center" Margin="0,0,8,4" />
+                                    <ComboBox Grid.Column="1" ItemsSource="{Binding Modes}" SelectedItem="{Binding Mode}" Margin="0,0,0,4" />
+                                    <TextBlock Grid.Row="1" Text="地址" VerticalAlignment="Center" Margin="0,0,8,4" />
+                                    <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding Url, UpdateSourceTrigger=LostFocus}" Margin="0,0,0,4"
+                                             ToolTip="例如 https://dav.jianguoyun.com/dav/" />
+                                    <TextBlock Grid.Row="2" Text="用户名" VerticalAlignment="Center" Margin="0,0,8,4" />
+                                    <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding Username, UpdateSourceTrigger=LostFocus}" Margin="0,0,0,4" />
+                                    <TextBlock Grid.Row="3" Text="密码" VerticalAlignment="Center" Margin="0,0,8,4" />
+                                    <WrapPanel Grid.Row="3" Grid.Column="1">
+                                        <TextBlock Text="{Binding PasswordStatus}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                        <Button Content="设置密码…" Command="{Binding SetPasswordCommand}" />
+                                        <Button Content="清除" Command="{Binding ClearPasswordCommand}" />
+                                    </WrapPanel>
+                                    <TextBlock Grid.Row="4" Text="同步名称" VerticalAlignment="Center" Margin="0,0,8,4" />
+                                    <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding Slot, UpdateSourceTrigger=LostFocus}" Margin="0,0,0,4"
+                                             ToolTip="对应安卓版的“远端槽位”；不填时安卓版用启动配置的编号，默认是 default" />
+                                </Grid>
+                                <TextBlock Text="{Binding UrlWarning}" Foreground="#B00020" TextWrapping="Wrap" />
+                                <TextBlock Style="{StaticResource Hint}" Text="{Binding RemoteFolderText}" Margin="0,0,0,4" />
+                                <CheckBox Content="同时同步游戏设置（settings.save）" IsChecked="{Binding IncludeSettings}" Margin="0,0,0,6" />
+                                <WrapPanel>
+                                    <Button Content="测试连接" Command="{Binding TestCommand}" />
+                                    <Button Content="比较" Command="{Binding CompareCommand}" />
+                                    <Button Content="下载到本地" Command="{Binding PullCommand}" />
+                                    <Button Content="上传到 WebDAV" Command="{Binding PushCommand}" />
+                                </WrapPanel>
+                                <TextBlock Style="{StaticResource Hint}" Text="{Binding LastSyncText}" Margin="0,0,0,2" />
+                                <TextBlock Text="{Binding CloudSummary}" Margin="0,0,0,4" />
+                            </StackPanel>
+                            <ListView ItemsSource="{Binding CloudFiles}">
+                                <ListView.View>
+                                    <GridView>
+                                        <GridViewColumn Header="文件" Width="220" DisplayMemberBinding="{Binding LocalPath}" />
+                                        <GridViewColumn Header="状态" Width="90" DisplayMemberBinding="{Binding StateText}" />
+                                        <GridViewColumn Header="WebDAV 时间" Width="120"
+                                                        DisplayMemberBinding="{Binding Remote.Timestamp, StringFormat='yyyy-MM-dd HH:mm'}" />
+                                    </GridView>
+                                </ListView.View>
+                            </ListView>
+                        </DockPanel>
+                    </Grid>
+                </DockPanel>
+            </TabItem>
+
+            <!-- ===== 日志 ===== -->
+            <TabItem Header="日志">
+                <DockPanel Margin="16" DataContext="{Binding Logs}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="260" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="3*" />
+                            <RowDefinition Height="8" />
+                            <RowDefinition Height="2*" />
+                        </Grid.RowDefinitions>
+
+                        <DockPanel Grid.RowSpan="3">
+                            <WrapPanel DockPanel.Dock="Top">
+                                <Button Content="刷新" Command="{Binding RefreshCommand}" />
+                                <Button Content="打开游戏数据文件夹" Command="{Binding OpenFolderCommand}" />
+                            </WrapPanel>
+                            <ListView ItemsSource="{Binding Logs}" SelectedItem="{Binding Selected}">
+                                <ListView.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Margin="0,2">
+                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Foreground="Gray" FontSize="11" TextTrimming="CharacterEllipsis">
+                                                <Run Text="{Binding ModifiedText, Mode=OneWay}" /><Run Text="  " /><Run Text="{Binding SizeText, Mode=OneWay}" />
+                                                <Run Text="  " /><Run Text="{Binding RelativePath, Mode=OneWay}" />
+                                            </TextBlock>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ListView.ItemTemplate>
+                            </ListView>
+                        </DockPanel>
+
+                        <DockPanel Grid.Column="2">
+                            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4">
+                                <Button DockPanel.Dock="Right" Content="在资源管理器中显示" Command="{Binding OpenFileCommand}" />
+                                <Button DockPanel.Dock="Right" Content="重新读取" Command="{Binding ReloadCommand}" />
+                                <CheckBox DockPanel.Dock="Right" Content="只看错误和警告" IsChecked="{Binding ProblemsOnly}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                <TextBlock Text="筛选：" VerticalAlignment="Center" />
+                                <TextBox Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged, Delay=300}" Margin="0,0,8,0" VerticalContentAlignment="Center" />
+                            </DockPanel>
+                            <TextBlock DockPanel.Dock="Top" Text="{Binding ContentInfo}" Foreground="Gray" TextTrimming="CharacterEllipsis" Margin="0,0,0,4" />
+                            <TextBox Text="{Binding Content, Mode=OneWay}" IsReadOnly="True" FontFamily="Consolas" FontSize="12"
+                                     VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" TextWrapping="NoWrap" />
+                        </DockPanel>
+
+                        <DockPanel Grid.Column="2" Grid.Row="2">
+                            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4">
+                                <TextBlock DockPanel.Dock="Left" Style="{StaticResource SectionTitle}" Text="AI 日志分析" Margin="0,0,12,0" />
+                                <Button DockPanel.Dock="Right" Content="删除密钥" Command="{Binding ClearAiKeyCommand}" />
+                                <Button DockPanel.Dock="Right" Content="AI 设置…" Command="{Binding ConfigureAiCommand}" />
+                                <TextBlock Text="{Binding AiStatus}" Foreground="Gray" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                            </DockPanel>
+                            <DockPanel DockPanel.Dock="Bottom" Margin="0,6,0,0">
+                                <Button DockPanel.Dock="Right" Content="新对话" Command="{Binding NewChatCommand}" />
+                                <Button DockPanel.Dock="Right" Content="取消" Command="{Binding CancelCommand}" />
+                                <Button DockPanel.Dock="Right" Content="发送" Command="{Binding AskCommand}" />
+                                <Button DockPanel.Dock="Right" Content="分析最近的崩溃" Command="{Binding AnalyzeCommand}" />
+                                <TextBox Text="{Binding Question, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,8,0" VerticalContentAlignment="Center">
+                                    <TextBox.InputBindings>
+                                        <KeyBinding Key="Enter" Command="{Binding AskCommand}" />
+                                    </TextBox.InputBindings>
+                                </TextBox>
+                            </DockPanel>
+                            <TextBlock DockPanel.Dock="Bottom" Text="{Binding WorkText}" Foreground="Gray" Margin="0,4,0,0"
+                                       Visibility="{Binding IsWorking, Converter={StaticResource BoolToVisibility}}" />
+                            <TextBox Text="{Binding Conversation, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap"
+                                     VerticalScrollBarVisibility="Auto" x:Name="ConversationBox" TextChanged="ConversationBox_TextChanged" />
+                        </DockPanel>
+                    </Grid>
+                </DockPanel>
+            </TabItem>
+
             <!-- ===== 关于 ===== -->
             <TabItem Header="关于">
                 <StackPanel Margin="16">

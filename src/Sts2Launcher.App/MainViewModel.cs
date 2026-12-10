@@ -5,7 +5,9 @@ using Sts2Launcher.Core.Games;
 using Sts2Launcher.Core.Launch;
 using Sts2Launcher.Core.Mods;
 using Sts2Launcher.Core.State;
+using Sts2Launcher.Core.Llm;
 using Sts2Launcher.Core.Nexus;
+using Sts2Launcher.Core.WebDav;
 using Sts2Launcher.Core.Steam;
 
 namespace Sts2Launcher.App;
@@ -65,9 +67,11 @@ public sealed class MainViewModel : ObservableObject
     private string _log = "";
     private string _unmanagedModsText = "";
 
-    public MainViewModel(LauncherService service, SteamService steam, NexusKeyStore nexusKeys)
+    public MainViewModel(LauncherService service, SteamService steam, NexusKeyStore nexusKeys, WebDavService webDav, LlmSettingsStore ai)
     {
         _service = service;
+        Saves = new SavesViewModel(service.Paths, webDav, AppendLog);
+        Logs = new LogsViewModel(service, ai, AppendLog);
         Steam = new SteamViewModel(service, steam, OnGameDownloaded, AppendLog);
         Workshop = new WorkshopViewModel(service, steam, OnModsInstalled, AppendLog);
         Nexus = new NexusViewModel(service, nexusKeys, OnModsInstalled, AppendLog);
@@ -116,6 +120,8 @@ public sealed class MainViewModel : ObservableObject
     public SteamViewModel Steam { get; }
     public WorkshopViewModel Workshop { get; }
     public NexusViewModel Nexus { get; }
+    public SavesViewModel Saves { get; }
+    public LogsViewModel Logs { get; }
     public ObservableCollection<LaunchProfile> Profiles { get; }
     public ObservableCollection<GameRecord> Games { get; }
     public ObservableCollection<ModRow> Mods { get; } = [];
@@ -291,15 +297,21 @@ public sealed class MainViewModel : ObservableObject
         _service.Save();
     }
 
-    private void Launch()
+    private async void Launch()
     {
         var profile = SelectedProfile;
         if (profile == null) return;
+        if (!await Saves.BeforeLaunchAsync())
+        {
+            AppendLog("已取消启动。");
+            return;
+        }
         try
         {
             var report = _service.Launch(profile);
             foreach (string line in report.Log) AppendLog(line);
             foreach (var warning in report.Warnings) AppendLog(warning.ToString());
+            Saves.AfterLaunch();
         }
         catch (LaunchBlockedException blocked)
         {
