@@ -9,6 +9,9 @@ public enum ModSourceKind
 {
     Workshop,
     Nexus,
+
+    /// <summary>Shipped inside the launcher (e.g. the LAN multiplayer MOD).</summary>
+    Builtin,
 }
 
 /// <summary>
@@ -19,7 +22,12 @@ public enum ModSourceKind
 public sealed record ModSource(
     ModSourceKind Kind, string ItemId, string? FileId, string Title, long UpdatedAt, string? Version, DateTimeOffset InstalledAt)
 {
-    public string Label => Kind == ModSourceKind.Workshop ? "创意工坊" : "NexusMods";
+    public string Label => Kind switch
+    {
+        ModSourceKind.Workshop => "创意工坊",
+        ModSourceKind.Nexus => "NexusMods",
+        _ => "启动器自带",
+    };
 }
 
 /// <summary>Remembers the download source of each MOD (by MOD id) in one JSON file next to the MOD library.</summary>

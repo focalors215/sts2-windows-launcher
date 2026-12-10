@@ -56,6 +56,7 @@ Three projects:
   - `LogCatalog` discovers log files.
   - `LogTools` exposes exactly two read-only tools, `search_logs` and `read_lines`, addressed by catalog id (never by raw path). Tool names and arguments match the Android version.
   - `ChatSession` drives any OpenAI-compatible Chat Completions endpoint, non-streaming.
+- **Built-in MODs** (`Mods/BuiltinMods.cs`): files under `BuiltinMods/<folder>/` are embedded resources; `LauncherService` installs each into the MOD library at startup (source kind `Builtin`), updates it when its version changes, and remembers versions in `builtin-mods.json` so a MOD the user deleted stays deleted.
 - Secrets (Steam refresh token, Nexus key, WebDAV password, AI key) are each stored through `IO/SecretFile` and `ISecretProtector`. They never go into JSON settings files.
 
 ### App
@@ -63,6 +64,12 @@ Three projects:
 - `MainViewModel` owns one child view model per tab: `Steam`, `Workshop`, `Nexus`, `Saves`, `Logs`. Long-running tabs derive from `TaskViewModel`, which runs one cancellable job at a time and drives a progress bar.
 - `App.xaml.cs` builds the services and enforces a single instance (`NxmProtocol`: a named mutex, plus a named pipe that forwards `nxm://` links and activation to the running window).
 - The launch command calls `SavesViewModel.BeforeLaunchAsync` (WebDAV pull, depending on mode) before launching and `AfterLaunch` (push after the game exits, in full-auto mode) after.
+
+### In-game MODs (`mods/`)
+
+- `mods/Sts2LauncherLan` (net9.0, Harmony patches) is the LAN multiplayer MOD. It references the game's `sts2.dll`/`0Harmony.dll` from `STS2_REFERENCE_DIR`, so it is not in the solution or CI. Rebuild with `mods/build-mods.sh` (or `.ps1`; extra args such as `--no-restore` pass through to `dotnet build`), which copies the DLL into `src/Sts2Launcher.Core/BuiltinMods/sts2launcher_lan/`. Bump the version in `sts2launcher_lan.json` when the DLL changes, or installed copies will not update.
+- The game (with `--force-steam off`) already hosts over ENet on port 33771 (host net ID 1); its join screen only connected to 127.0.0.1 with client ID 1000. The MOD prefixes `NJoinFriendScreen.FastMpJoin` with an IP/port form, joins via `JoinGameAsync(new ENetClientConnectionInitializer(peerId, host, port))` with a persistent random peer ID (`user://sts2launcher_lan.json`), and postfixes both `StartHostAsync` methods to show local IPv4 addresses. Members are patched by name, so check them against each new game version.
+- `Endpoint.cs` is pure logic and is also compiled into the tests. Never commit game files or decompiled game code.
 
 ## Roadmap context
 
@@ -72,6 +79,6 @@ The work follows agreed phases:
 2. Steam login, downloads and cloud saves.
 3. Workshop and NexusMods.
 4. Snapshots, WebDAV and logs/AI.
-5. Still to do: in-game features such as LAN play, built as PC MODs; per-profile save isolation is also open.
+5. In-game features as PC MODs: LAN play done (needs real two-PC testing). Per-profile save isolation is still open.
 
 Steam, Workshop, WebDAV and AI features are covered only by fakes in tests, not against real services.

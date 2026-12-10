@@ -113,6 +113,10 @@ public sealed class MainViewModel : ObservableObject
                 AppendLog($"自动找到 {added} 个 Steam 版游戏。");
             }
         }
+        foreach (string mod in service.BuiltinModsInstalled)
+        {
+            AppendLog($"已把启动器自带的 MOD 放进 MOD 库：{mod}。需要时在启动配置里勾选。");
+        }
         RefreshMods();
         RefreshProfileDetails();
     }

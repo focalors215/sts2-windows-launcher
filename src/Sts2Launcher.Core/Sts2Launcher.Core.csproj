@@ -12,6 +12,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- MODs the launcher ships (built from mods/, see mods/build-mods.sh). Resource names keep the file names. -->
+    <EmbeddedResource Include="BuiltinMods/**/*" LogicalName="builtin/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="Sts2Launcher.Core.Tests" />
   </ItemGroup>
 

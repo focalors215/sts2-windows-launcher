@@ -22,6 +22,7 @@ public sealed class LauncherService
         ModSources = new ModSourceStore(Path.Combine(paths.DataRoot, "mod-sources.json"));
         Launcher = new GameLauncher(Mods, environment);
         CleanStaging();
+        BuiltinModsInstalled = BuiltinMods.EnsureInstalled(this);
     }
 
     public LauncherPaths Paths { get; }
@@ -31,6 +32,9 @@ public sealed class LauncherService
     public ModLibrary Mods { get; }
     public ModSourceStore ModSources { get; }
     public GameLauncher Launcher { get; }
+
+    /// <summary>Built-in MODs installed or updated at startup, for the log.</summary>
+    public IReadOnlyList<string> BuiltinModsInstalled { get; }
     public string? SetAsideBrokenStateFile => _store.SetAsideBrokenFile;
 
     public LaunchProfile SelectedProfile => State.FindProfile(State.SelectedProfileId) ?? State.Profiles[0];

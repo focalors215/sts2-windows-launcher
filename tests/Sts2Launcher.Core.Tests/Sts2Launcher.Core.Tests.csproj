@@ -19,4 +19,8 @@
     <ProjectReference Include="..\..\src\Sts2Launcher.Core\Sts2Launcher.Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Pure logic from the in-game LAN MOD (the rest of it needs the game's assemblies). -->
+    <Compile Include="../../mods/Sts2LauncherLan/Endpoint.cs" Link="LanMod/Endpoint.cs" />
+  </ItemGroup>
 </Project>
