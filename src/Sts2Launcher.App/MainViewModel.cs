@@ -162,22 +162,41 @@ public sealed class MainViewModel : ObservableObject
         _ => "晚上好，攀登者",
     };
 
-    public string StatGameValue => Stats?.GameVersion ?? (Stats?.GameName != null ? "未知版本" : "未选择");
-    public string StatGameSub => Stats == null ? "" : Stats.GameName != null ? $"{Stats.GameName} · 共 {Stats.GameCount} 个游戏" : $"共 {Stats.GameCount} 个游戏";
-    public string StatModsValue => Stats == null ? "- / -" : $"{Stats.EnabledMods} / {Stats.InstalledMods}";
-    public string StatModsSub => "本配置启用 / MOD 库";
-    public string StatSavesValue => Stats == null ? "-" : $"{Stats.NormalSaveSlots + Stats.ModdedSaveSlots} 个栏位";
+    public string StatGameValue => Stats?.GameVersion ?? (Stats?.GameName != null ? "版本未知" : "还没选游戏");
+    public string StatGameSub => Stats == null ? "" : Stats.GameName != null ? $"{Stats.GameName}，共 {Stats.GameCount} 个游戏" : "到“游戏”页添加，或在“启动”页选择";
+    public string StatModsValue => Stats == null ? "" : Stats.EnabledMods == 0 ? "不加载 MOD" : $"启用 {Stats.EnabledMods} 个";
+    public string StatModsSub => Stats == null ? "" : $"MOD 库里共 {Stats.InstalledMods} 个";
+    public string StatSavesValue => Stats == null ? "" : $"{Stats.NormalSaveSlots + Stats.ModdedSaveSlots} 个栏位";
     public string StatSavesSub => Stats == null ? "" :
-        Stats.SaveFiles == 0 ? "暂无存档" : $"一般 {Stats.NormalSaveSlots} · MOD {Stats.ModdedSaveSlots} · 共 {Core.Steam.GameDownloader.FormatSize((ulong)Stats.SaveBytes)}";
-    public string StatSnapshotsValue => Stats == null ? "-" : $"{Stats.Snapshots} 个";
-    public string StatSnapshotsSub => Stats?.LastSnapshot is { } last ? "最近 " + last.ToLocalTime().ToString("MM-dd HH:mm") : "还没有快照";
+        Stats.SaveFiles == 0 ? "还没有存档，进一次游戏就会生成" : $"一般存档 {Stats.NormalSaveSlots} 个，MOD 存档 {Stats.ModdedSaveSlots} 个，共 {Core.Steam.GameDownloader.FormatSize((ulong)Stats.SaveBytes)}";
+    public string StatSnapshotsValue => Stats == null ? "" : $"{Stats.Snapshots} 个";
+    public string StatSnapshotsSub => Stats?.LastSnapshot is { } last ? "最近一次在 " + last.ToLocalTime().ToString("MM-dd HH:mm") : "还没有快照";
+
+    // The launch profile drawn as a playing card on the home page.
+    public string CardTitle => SelectedProfile?.Name ?? "";
+    public string CardOrb => (Stats?.EnabledMods ?? SelectedProfile?.EnabledMods.Count ?? 0).ToString(System.Globalization.CultureInfo.InvariantCulture);
+    public string CardGameText => Stats?.GameVersion ?? (Stats?.GameName != null ? "版本未知" : "还没选游戏");
+    public string CardModsText
+    {
+        get
+        {
+            var ids = SelectedProfile?.EnabledMods ?? [];
+            if (ids.Count == 0) return "不加载 MOD";
+            string names = string.Join("、", ids.Take(4));
+            return ids.Count > 4 ? $"启用 {ids.Count} 个 MOD：{names} 等" : $"启用 {ids.Count} 个 MOD：{names}";
+        }
+    }
+    public string CardSaveText => (SelectedProfile?.IsolatedSaves == true ? "独立存档" : "共用存档") + "，渲染 " + (RenderingDriver?.Label ?? "");
+    public string CardProblemText => Stats?.Errors > 0 ? $"有 {Stats.Errors} 个问题，到“启动”页查看" : "";
     public string StatusLine => Stats == null ? "" : Stats.Errors > 0 ? $"有 {Stats.Errors} 个问题需要处理才能启动，见“启动”页的检查结果。" : "一切就绪，可以启动。";
     public bool HasErrors => Stats?.Errors > 0;
 
     private void RaiseStats()
     {
         foreach (string name in new[] { nameof(StatGameValue), nameof(StatGameSub), nameof(StatModsValue), nameof(StatSavesValue),
-                     nameof(StatSavesSub), nameof(StatSnapshotsValue), nameof(StatSnapshotsSub), nameof(StatusLine), nameof(HasErrors), nameof(GreetingText) })
+                     nameof(StatSavesSub), nameof(StatSnapshotsValue), nameof(StatSnapshotsSub), nameof(StatusLine), nameof(HasErrors), nameof(GreetingText),
+                     nameof(StatModsSub), nameof(StatGameValue), nameof(CardTitle), nameof(CardOrb), nameof(CardGameText),
+                     nameof(CardModsText), nameof(CardSaveText), nameof(CardProblemText) })
         {
             Raise(name);
         }
@@ -192,7 +211,11 @@ public sealed class MainViewModel : ObservableObject
         try
         {
             var stats = await Task.Run(() => _service.Stats(profile));
-            if (version == _statsVersion) Stats = stats;
+            if (version == _statsVersion)
+            {
+                Stats = stats;
+                RaiseStats(); // the card also shows profile fields that are not part of the stats record
+            }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
@@ -368,7 +391,7 @@ public sealed class MainViewModel : ObservableObject
             if (profile == null) return "";
             var game = ProfileGame;
             string gameText = game == null ? "未选择游戏" : $"{game.Name}（{game.Version ?? "未知版本"}，{game.SourceLabel}）";
-            return $"{gameText} · 启用 {profile.EnabledMods.Count} 个 MOD";
+            return $"{gameText}，启用 {profile.EnabledMods.Count} 个 MOD";
         }
     }
 
