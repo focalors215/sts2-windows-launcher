@@ -82,6 +82,8 @@ Four projects:
 
 - `mods/Sts2LauncherLan` (net9.0, Harmony patches) is the LAN multiplayer MOD. It references the game's `sts2.dll`/`0Harmony.dll` from `STS2_REFERENCE_DIR`, so it is not in the solution or CI. Rebuild with `mods/build-mods.sh` (or `.ps1`; extra args such as `--no-restore` pass through to `dotnet build`), which copies the DLL into `src/Sts2Launcher.Core/BuiltinMods/sts2launcher_lan/`. Bump the version in `sts2launcher_lan.json` when the DLL changes, or installed copies will not update.
 - The game (with `--force-steam off`) already hosts over ENet on port 33771 (host net ID 1); its join screen only connected to 127.0.0.1 with client ID 1000. The MOD prefixes `NJoinFriendScreen.FastMpJoin` with an IP/port form, joins via `JoinGameAsync(new ENetClientConnectionInitializer(peerId, host, port))` with a persistent random peer ID (`user://sts2launcher_lan.json`), postfixes both `StartHostAsync` methods to show local IPv4 addresses, and during `ProgressSaveManager.UpdateWithRunData` reports the game's net ID as the local player ID so clients get post-run progress. Members are patched by name, so check them against each new game version.
+- The LAN MOD also names players (`Host` / `Player NNNN`, own name from settings) and appends `compatibility_mod_names` to `ModManager.GetGameplayRelevantModNameList` (what `PeerVersionInfo` compares). Its settings file `%APPDATA%\SlayTheSpire2\sts2launcher_lan.json` is shared with the launcher (`Lan/LanSettingsFile`, which only touches `player_name` and `compatibility_mod_names`). `LanIdentity.cs` (name → peer ID, same SHA-256 mapping as the Android launcher) is compiled into Core too.
+- `mods/Sts2LauncherTools` (`sts2launcher_tools`) carries out launcher requests left as flag files in the save account folder; so far `sts2launcher_unlock_all.flag` (`LauncherService.RequestUnlockAll`), applied after `SaveManager.InitProgressData` by running the game's own `UnlockConsoleCmd` with `all`.
 - `Endpoint.cs` is pure logic and is also compiled into the tests. Never commit game files or decompiled game code.
 
 ## Roadmap context
@@ -93,6 +95,6 @@ The work follows agreed phases:
 3. Workshop and NexusMods.
 4. Snapshots, WebDAV and logs/AI.
 5. In-game features as PC MODs: LAN play done (needs real two-PC testing). Per-profile save isolation done.
-6. Candidates from the Android comparison: LAN extras (custom player ID, compatibility MOD names, room size), unlock-all, launcher update check, quick restart.
+6. Android-parity extras: player name/ID and compatibility MOD names, unlock-all done. Still open: rooms over 4 players, quick restart, launcher update check (the repo is private with no Releases, so there is nothing to check yet).
 
 Steam, Workshop, WebDAV and AI features are covered only by fakes in tests, not against real services.

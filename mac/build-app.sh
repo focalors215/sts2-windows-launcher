@@ -22,7 +22,8 @@ mkdir -p "$app/Contents/MacOS"
 
 dotnet publish "$root/src/Sts2Launcher.Mac" -c Release -r "osx-$arch" --self-contained true \
     -p:DebugType=none -p:DebugSymbols=false -o "$app/Contents/MacOS" "$@"
-cp "$root/mac/Info.plist" "$app/Contents/Info.plist"
+version="$(sed -n 's|.*<Version>\(.*\)</Version>.*|\1|p' "$root/Directory.Build.props")"
+sed "s|__VERSION__|$version|g" "$root/mac/Info.plist" > "$app/Contents/Info.plist"
 chmod +x "$app/Contents/MacOS/Sts2Launcher"
 
 if command -v codesign >/dev/null 2>&1; then

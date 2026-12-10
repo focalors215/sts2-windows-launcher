@@ -4,6 +4,12 @@
 
 > 非官方项目，与 Mega Crit 无关。你需要自己拥有正版游戏。
 
+## 下载
+
+到 [Releases](https://github.com/focalors215/sts2-windows-launcher/releases) 下载最新的 `Sts2Launcher-*-win-x64.zip`，解压后运行 `Sts2Launcher.exe`。自带 .NET 运行库，不需要另外安装。
+
+macOS 版还没有放进 Releases，获取和安装方法见 [macOS 版](#macos-版)。
+
 ## 当前功能（第一至五阶段）
 
 两个版本功能相同。下面的路径和说法以 Windows 为例，macOS 上的不同之处见 [macOS 版](#macos-版)。
@@ -30,12 +36,16 @@
   - 每台电脑会生成一个固定的随机玩家编号，多个玩家可以同时加入，读取联机存档时身份保持一致。联机冒险结束后，加入的一方也会正常更新解锁进度。
   - 联机双方的游戏版本和“影响玩法”的 MOD 要一致（游戏自己会检查）；这个 MOD 不影响玩法，所以不要求对方也装。
   - 第一次开房时 Windows 防火墙可能弹窗，请允许“专用网络”（macOS 询问时点“允许”）。不在同一局域网时可以用 Tailscale、ZeroTier 等虚拟局域网。
+  - “联机”页可以设置玩家名称（游戏里自己显示这个名称，别人显示为“玩家 xxxx”；名称同时决定联机编号，和安卓启动器的“自定义玩家 ID”算法相同，同名就是同一个玩家），以及“兼容 MOD 名单”（对方装了只能在他那边运行的 MOD 时，把名称填进来以通过游戏的 MOD 一致性检查）。
+- **全部解锁**：在“存档”页点“全部解锁…”，下次用当前配置启动时，启动器自带的“启动器工具”MOD 会执行游戏自带的开发者命令 `unlock all`（角色、卡牌、遗物、药水、事件、怪物、纪元、进阶）。只作用于当前配置的存档，解锁前自动拍快照，进行中的冒险不受影响。
 
-后续计划：联机细节（自定义玩家编号、兼容 MOD 名单、人数上限）、全部解锁、启动器检查更新。
+后续可能：超过 4 人的联机房间（安卓版的实验功能）、暂停菜单快速重开、启动器检查更新（需要公开的 Release）。
 
 ## macOS 版
 
 > macOS 版目前只用模拟的游戏目录测试过，还没有在真实的 Mac 和游戏上验证。
+
+安装包在 GitHub Actions 最近一次构建的产物（Artifacts）里，也可以按“构建”一节自己生成。
 
 需要 macOS 12 或更新版本。Apple 芯片（M 系列）用 `Sts2Launcher-macos-arm64.zip`，Intel Mac 用 `Sts2Launcher-macos-x64.zip`。
 
@@ -60,6 +70,7 @@
 | “添加文件夹” | 选择装着 `SlayTheSpire2.app` 的那个文件夹 |
 | MOD 放置位置 | `SlayTheSpire2.app/Contents/MacOS/mods/_sts2launcher/` |
 | 离线存档 | `~/Library/Application Support/SlayTheSpire2/default/1` |
+| 联机设置文件 | `~/Library/Application Support/SlayTheSpire2/sts2launcher_lan.json` |
 | 渲染方式 | 默认不指定；Intel Mac 黑屏时试 OpenGL |
 | 密码和密钥 | 加密保存在本机，加密用的钥匙存在 macOS 钥匙串 |
 | 下载游戏、导入压缩包 | 只接受 macOS 版游戏 |
@@ -94,7 +105,7 @@ dotnet publish src/Sts2Launcher.App -c Release -r win-x64 --self-contained true 
 mac/build-app.sh arm64
 ```
 
-推送到 GitHub 后，Actions 会自动构建和测试，并上传 Windows 的 `Sts2Launcher.exe` 和 macOS 的两个 zip。
+推送到 GitHub 后，Actions 会自动构建和测试，并上传 Windows 的 `Sts2Launcher.exe` 和 macOS 的两个 zip。推送 `v*` 标签（例如 `v0.5.0`）会自动发布 Release（目前只含 Windows 版）；说明文字取自 `release-notes/<标签>.md`。
 
 ### 游戏内 MOD
 
@@ -113,7 +124,7 @@ $env:STS2_REFERENCE_DIR = "C:\...\Slay the Spire 2\data_sts2_windows_x86_64"
 | `src/Sts2Launcher.App` | Windows 界面（WPF）和两个版本共用的界面逻辑（`*ViewModel.cs`） |
 | `src/Sts2Launcher.Mac` | macOS 界面（Avalonia） |
 | `mac/` | macOS 打包脚本和 `Info.plist` |
-| `mods/` | 游戏内 MOD 源码（局域网联机） |
+| `mods/` | 游戏内 MOD 源码（局域网联机、启动器工具） |
 | `tests/Sts2Launcher.Core.Tests` | 单元测试，只使用临时生成的假游戏和假 MOD |
 
 ## 许可

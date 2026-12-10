@@ -106,6 +106,34 @@
                 </Grid>
             </TabItem>
 
+            <!-- ===== 联机 ===== -->
+            <TabItem Header="联机">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="16" MaxWidth="760" HorizontalAlignment="Left" DataContext="{Binding Lan}">
+                        <TextBlock Style="{StaticResource SectionTitle}" Text="局域网联机" />
+                        <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap"
+                                   Text="要联机，先在启动配置里勾选“局域网联机（启动器）”MOD。房主照常“开房”，会弹窗显示本机地址；其他人在“加入”页面输入房主的 IP 和端口（默认 33771）。双方游戏版本和影响玩法的 MOD 要一致。下面的设置保存在游戏的用户文件夹里，所有启动配置共用。" />
+
+                        <TextBlock Text="玩家名称（可选）" Margin="0,8,0,4" />
+                        <TextBox Text="{Binding PlayerName, UpdateSourceTrigger=PropertyChanged}" MaxLength="32" Width="320" HorizontalAlignment="Left" />
+                        <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap"
+                                   Text="游戏里你自己显示这个名称，别人显示为“玩家 xxxx”。填了名称后联机编号由名称决定，换电脑或在安卓启动器“自定义玩家 ID”里填同样的名称，就还是同一个玩家。改名称会换编号，进行中的联机存档请用原来的名称继续。" />
+                        <TextBlock Text="{Binding PeerIdText}" TextWrapping="Wrap" Margin="0,0,0,8" />
+
+                        <TextBlock Text="兼容 MOD 名单（可选，每行一个）" Margin="0,8,0,4" />
+                        <TextBox Text="{Binding CompatibilityNames, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" Height="90"
+                                 VerticalScrollBarVisibility="Auto" Width="420" HorizontalAlignment="Left" />
+                        <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap"
+                                   Text="游戏会比对双方“影响玩法”的 MOD 名单，不一致就拒绝加入。如果对方装了只能在他那边运行的 MOD（例如安卓专用的），可以把它的名称填在这里，假装自己也装了。只在确定不影响联机同步时使用。" />
+
+                        <WrapPanel Margin="0,8,0,0">
+                            <Button Content="保存" Command="{Binding SaveCommand}" />
+                            <Button Content="重新读取" Command="{Binding ReloadCommand}" />
+                        </WrapPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
             <!-- ===== 游戏 ===== -->
             <TabItem Header="游戏">
                 <DockPanel Margin="16">
@@ -455,6 +483,11 @@
                                     <TextBlock Text="个快照" VerticalAlignment="Center" Margin="6,0,12,0" />
                                     <Button Content="打开快照文件夹" Command="{Binding OpenSnapshotFolderCommand}" />
                                     <Button Content="打开存档文件夹" Command="{Binding OpenSaveFolderCommand}" />
+                                </WrapPanel>
+                                <WrapPanel Margin="0,0,0,6">
+                                    <Button Content="全部解锁…" Command="{Binding DataContext.UnlockAllCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
+                                    <TextBlock Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="6,0,0,0"
+                                               Text="给当前配置的存档解锁全部内容（需要启动器自带的“启动器工具”MOD，会自动启用）。" />
                                 </WrapPanel>
                             </StackPanel>
                             <ListView ItemsSource="{Binding Snapshots}" SelectedItem="{Binding Selected}">

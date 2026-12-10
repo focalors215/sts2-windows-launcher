@@ -13,6 +13,7 @@ using Godot;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Helpers;
 using MegaCrit.Sts2.Core.Modding;
+using MegaCrit.Sts2.Core.Multiplayer;
 using MegaCrit.Sts2.Core.Multiplayer.Connection;
 using MegaCrit.Sts2.Core.Multiplayer.Game;
 using MegaCrit.Sts2.Core.Platform.Null;
@@ -45,6 +46,8 @@ public static class LanMod
         Patch(harmony, typeof(NMultiplayerSubmenu), "StartHostAsync", postfix: nameof(HostStartedPostfix));
         Patch(harmony, typeof(ProgressSaveManager), "UpdateWithRunData", prefix: nameof(ProgressPrefix), finalizer: nameof(ProgressFinalizer));
         Patch(harmony, typeof(NullPlatformUtilStrategy), "GetLocalPlayerId", prefix: nameof(LocalPlayerIdPrefix));
+        Patch(harmony, typeof(NullPlatformUtilStrategy), "GetPlayerName", prefix: nameof(PlayerNamePrefix));
+        Patch(harmony, typeof(ModManager), "GetGameplayRelevantModNameList", postfix: nameof(ModNameListPostfix));
         Log("LAN multiplayer MOD loaded.");
     }
 
@@ -204,6 +207,8 @@ public static class LanMod
         hostInput.Text = host;
         portInput.Text = port.ToString();
         var settings = Settings.Load();
+        _settings = settings;
+        _localNetId = settings.PeerId;
         settings.LastHost = host;
         settings.LastPort = port;
         settings.Save();
@@ -218,6 +223,8 @@ public static class LanMod
     public static void HostStartedPostfix(ref Task __result)
     {
         if (UsingSteam || __result == null) return;
+        _settings = Settings.Load();
+        _localNetId = 1; // the ENet host's net ID
         __result = ShowHostInfoAfter(__result);
     }
 
@@ -295,6 +302,51 @@ public static class LanMod
         return false;
     }
 
+    // ----- Names and MOD list -----
+
+    private static Settings _settings;
+    private static ulong? _localNetId;
+
+    private static Settings Current => _settings ??= Settings.Load();
+
+    /// <summary>Without Steam the game shows raw IDs; show "Host" / "Player 1234", and this player's own name if set.</summary>
+    public static bool PlayerNamePrefix(ulong playerId, ref string __result)
+    {
+        try
+        {
+            string own = Current.PlayerName;
+            __result = own.Length > 0 && playerId == _localNetId ? own : LanIdentity.DefaultName(playerId, IsChinese());
+            return false;
+        }
+        catch (Exception exception)
+        {
+            Log("Could not name player: " + exception.Message);
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// The game refuses players whose gameplay MOD lists differ. Names configured in the launcher are reported as if
+    /// installed, for MODs that exist only on the other side's platform (same as the Android launcher's option).
+    /// </summary>
+    public static void ModNameListPostfix(ref List<string> __result)
+    {
+        try
+        {
+            var extra = Current.CompatibilityModNames;
+            if (extra.Count == 0) return;
+            __result ??= new List<string>();
+            foreach (string name in extra)
+            {
+                if (!__result.Contains(name)) __result.Add(name);
+            }
+        }
+        catch (Exception exception)
+        {
+            Log("Could not add compatibility MOD names: " + exception.Message);
+        }
+    }
+
     // ----- Helpers -----
 
     private static void Popup(string title, string body)
@@ -310,18 +362,20 @@ public static class LanMod
         else if (label is Label plain) plain.Text = text;
     }
 
-    private static string T(string zh, string en)
+    private static string T(string zh, string en) => IsChinese() ? zh : en;
+
+    private static bool IsChinese()
     {
         try
         {
             var type = typeof(NErrorPopup).Assembly.GetType("MegaCrit.Sts2.Core.Localization.LocManager");
             var instance = type?.GetProperty("Instance", BindingFlags.Public | BindingFlags.Static)?.GetValue(null);
             string language = type?.GetProperty("Language", BindingFlags.Public | BindingFlags.Instance)?.GetValue(instance) as string ?? "";
-            return language.StartsWith("zh", StringComparison.OrdinalIgnoreCase) ? zh : en;
+            return language.Length == 0 || language.StartsWith("zh", StringComparison.OrdinalIgnoreCase);
         }
         catch
         {
-            return zh;
+            return true;
         }
     }
 
@@ -329,16 +383,25 @@ public static class LanMod
 }
 
 /// <summary>
-/// Kept in the game's user folder: this computer's LAN peer ID (stable, so multiplayer saves keep matching) and the
-/// last address joined. The launcher may pre-fill PeerId; any value above 1 is accepted (1 is the host).
+/// Kept in the game's user folder (sts2launcher_lan.json): this computer's random LAN peer ID (stable, so multiplayer
+/// saves keep matching), the last address joined, and options the launcher edits: a player name (which, like the Android
+/// launcher's custom player ID, also fixes the peer ID, so the same name means the same player on any device) and extra
+/// MOD names to report as installed. Unknown fields are preserved.
 /// </summary>
 public sealed class Settings
 {
-    public ulong PeerId { get; private set; }
+    private JsonObject _json = new();
+
+    public ulong RandomPeerId { get; private set; }
     public string LastHost { get; set; } = "";
     public ushort LastPort { get; set; } = LanMod.DefaultPort;
+    public string PlayerName { get; private set; } = "";
+    public List<string> CompatibilityModNames { get; } = new();
 
-    private static string FilePath => Path.Combine(OS.GetUserDataDir(), "sts2launcher_lan.json");
+    /// <summary>The ID used when joining: derived from the player name when one is set, otherwise the random one.</summary>
+    public ulong PeerId => LanIdentity.PeerIdFor(PlayerName) ?? RandomPeerId;
+
+    private static string FilePath => Path.Combine(OS.GetUserDataDir(), LanIdentity.SettingsFileName);
 
     public static Settings Load()
     {
@@ -347,18 +410,28 @@ public sealed class Settings
         {
             if (File.Exists(FilePath) && JsonNode.Parse(File.ReadAllText(FilePath)) is JsonObject json)
             {
-                if (ulong.TryParse(json["peer_id"]?.ToString(), out ulong id)) settings.PeerId = id;
+                settings._json = json;
+                if (ulong.TryParse(json["peer_id"]?.ToString(), out ulong id)) settings.RandomPeerId = id;
                 settings.LastHost = json["last_host"]?.ToString() ?? "";
                 if (ushort.TryParse(json["last_port"]?.ToString(), out ushort port) && port > 0) settings.LastPort = port;
+                settings.PlayerName = LanIdentity.NormalizeName(json["player_name"]?.ToString());
+                if (json["compatibility_mod_names"] is JsonArray names)
+                {
+                    foreach (var name in names)
+                    {
+                        string value = (name?.ToString() ?? "").Trim();
+                        if (value.Length > 0 && !settings.CompatibilityModNames.Contains(value)) settings.CompatibilityModNames.Add(value);
+                    }
+                }
             }
         }
         catch (Exception exception)
         {
             LanMod.Log("Could not read LAN settings: " + exception.Message);
         }
-        if (settings.PeerId <= 1)
+        if (settings.RandomPeerId <= LanIdentity.ReservedMax)
         {
-            settings.PeerId = NewPeerId();
+            settings.RandomPeerId = LanIdentity.NewRandomPeerId();
             settings.Save();
         }
         return settings;
@@ -368,25 +441,14 @@ public sealed class Settings
     {
         try
         {
-            var json = new JsonObject
-            {
-                ["peer_id"] = PeerId.ToString(),
-                ["last_host"] = LastHost,
-                ["last_port"] = LastPort,
-            };
-            File.WriteAllText(FilePath, json.ToJsonString());
+            _json["peer_id"] = RandomPeerId.ToString();
+            _json["last_host"] = LastHost;
+            _json["last_port"] = LastPort;
+            File.WriteAllText(FilePath, _json.ToJsonString());
         }
         catch (Exception exception)
         {
             LanMod.Log("Could not save LAN settings: " + exception.Message);
         }
-    }
-
-    internal static ulong NewPeerId()
-    {
-        ulong id = 0;
-        // Stay clear of the IDs the game itself uses (1 = host, 1000/2000/3000 = its test clients).
-        while (id <= 10000) id = BitConverter.ToUInt64(System.Security.Cryptography.RandomNumberGenerator.GetBytes(8)) & 0x7FFFFFFFFFFFFFFFUL;
-        return id;
     }
 }

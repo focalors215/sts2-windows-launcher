@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    In-game helper MOD (unlock all, requested from the launcher). It compiles against the game's own assemblies, which are not in this repository:
+    set STS2_REFERENCE_DIR to the game's data_sts2_windows_x86_64 folder (it holds sts2.dll and 0Harmony.dll), then run
+    mods/build-mods.ps1 (or build-mods.sh). The output DLL is copied into the launcher, which ships and installs it.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <AssemblyName>sts2launcher_tools</AssemblyName>
+    <RootNamespace>Sts2LauncherTools</RootNamespace>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <Version>1.0.0</Version>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <ReferenceDir>$(STS2_REFERENCE_DIR)</ReferenceDir>
+  </PropertyGroup>
+  <Target Name="CheckReferences" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="!Exists('$(ReferenceDir)/sts2.dll')" Text="Set STS2_REFERENCE_DIR to the game's data_sts2_windows_x86_64 folder (sts2.dll not found in '$(ReferenceDir)')." />
+  </Target>
+  <ItemGroup>
+    <Reference Include="sts2"><HintPath>$(ReferenceDir)/sts2.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="0Harmony"><HintPath>$(ReferenceDir)/0Harmony.dll</HintPath><Private>false</Private></Reference>
+    <!-- Same Godot version the game was built with; reference only, never copied. -->
+    <PackageReference Include="GodotSharp" Version="4.5.1" ExcludeAssets="runtime" PrivateAssets="all" />
+  </ItemGroup>
+</Project>

@@ -222,6 +222,27 @@ public class GameLauncherTests
     }
 
     [Fact]
+    public void UnlockAllLeavesFlagInTheProfilesSavesAndEnablesToolsMod()
+    {
+        using var temp = new TempDir();
+        var env = new FakeEnvironment { UserDataDir = temp.Sub("appdata") };
+        var service = new LauncherService(new LauncherPaths(temp.Sub("data")), environment: env);
+        var profile = service.CreateProfile("solo");
+        profile.IsolatedSaves = true;
+        string folder = service.SavesOf(profile).Folder;
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Combine(folder, "progress.save"), "{}");
+
+        var log = service.RequestUnlockAll(profile);
+
+        Assert.True(File.Exists(Path.Combine(folder, LauncherService.UnlockAllFlag)));
+        Assert.Contains(LauncherService.ToolsModId, profile.EnabledMods);
+        Assert.Single(service.SavesOf(profile).Snapshots(() => false).List());
+        Assert.Contains(log, l => l.Contains("快照"));
+        Assert.False(File.Exists(Path.Combine(env.UserDataDir, "default", "1", LauncherService.UnlockAllFlag)));
+    }
+
+    [Fact]
     public void SwitchRefusesToOverwriteAParkedFolder()
     {
         using var temp = new TempDir();
