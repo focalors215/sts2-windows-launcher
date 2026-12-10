@@ -44,7 +44,7 @@ public sealed class ModLibrary
     public InstalledMod? Find(string id) =>
         List().FirstOrDefault(m => m.Id.Equals(id, StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>Imports MODs from a .zip, a folder, or one file of a MOD (its .json, .dll or .pck).</summary>
+    /// <summary>Imports MODs from a .zip/.7z/.rar, a folder, or one file of a MOD (its .json, .dll or .pck).</summary>
     public ModImportResult Import(string source, bool replaceExisting, CancellationToken cancellationToken = default)
     {
         if ((Directory.Exists(source) || File.Exists(source)) && FileUtil.IsWithin(Root, source))
@@ -59,12 +59,12 @@ public sealed class ModLibrary
             {
                 found = ModScanner.Scan(source);
             }
-            else if (File.Exists(source) && source.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+            else if (File.Exists(source) && SafeZip.IsArchive(source))
             {
                 string extracted = Path.Combine(staging, "extracted");
                 try
                 {
-                    SafeZip.Extract(source, extracted, SafeZip.Limits.Mod, cancellationToken: cancellationToken);
+                    SafeZip.ExtractAny(source, extracted, SafeZip.Limits.Mod, cancellationToken);
                 }
                 catch (InvalidDataException exception)
                 {

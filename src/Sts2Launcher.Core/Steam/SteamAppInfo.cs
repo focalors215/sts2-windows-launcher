@@ -18,7 +18,7 @@ public sealed record SteamBranch(string Name, uint BuildId, DateTimeOffset? Upda
 }
 
 /// <summary>The parts of the game's PICS app info the downloader needs.</summary>
-public sealed record SteamAppInfo(uint AppId, string? Name, uint DepotId, IReadOnlyList<SteamBranch> Branches)
+public sealed record SteamAppInfo(uint AppId, string? Name, uint DepotId, IReadOnlyList<SteamBranch> Branches, uint WorkshopDepotId = 0)
 {
     public SteamBranch? FindBranch(string name) =>
         Branches.FirstOrDefault(b => string.Equals(b.Name, name, StringComparison.OrdinalIgnoreCase));
@@ -48,7 +48,8 @@ public sealed record SteamAppInfo(uint AppId, string? Name, uint DepotId, IReadO
             if (b.Name == "public") return 1;
             return Nullable.Compare(b.UpdatedAt, a.UpdatedAt);
         });
-        return new SteamAppInfo(appId, name, depotId, branches);
+        uint.TryParse(Value(depots["workshopdepot"]), out uint workshopDepot);
+        return new SteamAppInfo(appId, name, depotId, branches, workshopDepot == 0 ? appId : workshopDepot);
     }
 
     private static uint ChooseDepot(KeyValue depots, uint preferred)

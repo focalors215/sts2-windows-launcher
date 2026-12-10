@@ -8,4 +8,6 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
     }
+
+    public void ShowNexusTab() => Tabs.SelectedItem = NexusTab;
 }

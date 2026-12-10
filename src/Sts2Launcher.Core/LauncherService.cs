@@ -19,6 +19,7 @@ public sealed class LauncherService
         Steam = steam ?? new SteamLibraryLocator();
         Games = new GameImporter(paths);
         Mods = new ModLibrary(paths);
+        ModSources = new ModSourceStore(Path.Combine(paths.DataRoot, "mod-sources.json"));
         Launcher = new GameLauncher(Mods, environment);
         CleanStaging();
     }
@@ -28,6 +29,7 @@ public sealed class LauncherService
     public SteamLibraryLocator Steam { get; }
     public GameImporter Games { get; }
     public ModLibrary Mods { get; }
+    public ModSourceStore ModSources { get; }
     public GameLauncher Launcher { get; }
     public string? SetAsideBrokenStateFile => _store.SetAsideBrokenFile;
 
@@ -135,6 +137,7 @@ public sealed class LauncherService
     public void DeleteMod(string modId)
     {
         Mods.Remove(modId);
+        ModSources.Remove(modId);
         foreach (var profile in State.Profiles)
         {
             profile.EnabledMods.RemoveAll(id => id.Equals(modId, StringComparison.OrdinalIgnoreCase));

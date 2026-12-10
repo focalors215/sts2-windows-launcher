@@ -20,7 +20,7 @@
             </DockPanel>
         </Border>
 
-        <TabControl Margin="8">
+        <TabControl x:Name="Tabs" Margin="8">
             <!-- ===== 启动 ===== -->
             <TabItem Header="启动">
                 <Grid Margin="16">
@@ -162,9 +162,163 @@
                                 <GridViewColumn Header="版本" Width="80" DisplayMemberBinding="{Binding Version}" />
                                 <GridViewColumn Header="作者" Width="120" DisplayMemberBinding="{Binding Author}" />
                                 <GridViewColumn Header="前置" Width="180" DisplayMemberBinding="{Binding Dependencies}" />
+                                <GridViewColumn Header="来源" Width="80" DisplayMemberBinding="{Binding Source}" />
                             </GridView>
                         </ListView.View>
                     </ListView>
+                </DockPanel>
+            </TabItem>
+
+            <!-- ===== 创意工坊 ===== -->
+            <TabItem Header="创意工坊">
+                <DockPanel Margin="16" DataContext="{Binding Workshop}">
+                    <StackPanel DockPanel.Dock="Top">
+                        <TextBlock Style="{StaticResource Hint}"
+                                   Text="需要先在 Steam 页面登录。安装的 MOD 会放进 MOD 库，之后在启动配置里勾选即可使用；不会改动 Steam 客户端的订阅下载目录。" />
+                        <DockPanel Margin="0,0,0,6">
+                            <Button DockPanel.Dock="Right" Content="搜索" Command="{Binding SearchCommand}" IsDefault="False" />
+                            <ComboBox DockPanel.Dock="Right" Width="110" Margin="0,0,8,0" ItemsSource="{Binding Sorts}" SelectedItem="{Binding Sort}" />
+                            <TextBox Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,8,0" VerticalContentAlignment="Center">
+                                <TextBox.InputBindings>
+                                    <KeyBinding Key="Enter" Command="{Binding SearchCommand}" />
+                                </TextBox.InputBindings>
+                            </TextBox>
+                        </DockPanel>
+                        <WrapPanel>
+                            <Button Content="我的订阅" Command="{Binding SubscriptionsCommand}" />
+                            <Button Content="安装全部订阅" Command="{Binding InstallSubscriptionsCommand}" />
+                            <Button Content="检查已安装物品的更新" Command="{Binding CheckUpdatesCommand}" />
+                            <Button Content="上一页" Command="{Binding PreviousPageCommand}" />
+                            <Button Content="下一页" Command="{Binding NextPageCommand}" />
+                            <TextBlock Text="{Binding Summary}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                        </WrapPanel>
+                    </StackPanel>
+                    <Border DockPanel.Dock="Bottom" Padding="0,8,0,0"
+                            Visibility="{Binding IsWorking, Converter={StaticResource BoolToVisibility}}">
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Content="取消" Command="{Binding CancelCommand}" Margin="8,0,0,0" />
+                            <TextBlock DockPanel.Dock="Top" Text="{Binding WorkText}" Margin="0,0,0,4" TextTrimming="CharacterEllipsis" />
+                            <ProgressBar Height="10" Minimum="0" Maximum="100" Value="{Binding Progress}"
+                                         IsIndeterminate="{Binding ProgressUnknown}" />
+                        </DockPanel>
+                    </Border>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="3*" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="2*" />
+                        </Grid.ColumnDefinitions>
+                        <ListView ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}">
+                            <ListView.View>
+                                <GridView>
+                                    <GridViewColumn Header="名称" Width="260" DisplayMemberBinding="{Binding Title}" />
+                                    <GridViewColumn Header="更新" Width="90" DisplayMemberBinding="{Binding UpdatedText}" />
+                                    <GridViewColumn Header="订阅数" Width="70" DisplayMemberBinding="{Binding Subscriptions}" />
+                                    <GridViewColumn Header="大小" Width="70" DisplayMemberBinding="{Binding SizeText}" />
+                                </GridView>
+                            </ListView.View>
+                        </ListView>
+                        <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
+                            <StackPanel DataContext="{Binding Selected}">
+                                <Image Source="{Binding PreviewUrl, TargetNullValue={x:Null}}" MaxHeight="200" Stretch="Uniform" HorizontalAlignment="Left" />
+                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="15" TextWrapping="Wrap" Margin="0,6,0,4" />
+                                <TextBlock Text="{Binding TagsText}" Foreground="Gray" TextWrapping="Wrap" />
+                                <TextBlock Text="{Binding DataContext.SelectedInstalledText, RelativeSource={RelativeSource AncestorType=DockPanel}}"
+                                           Margin="0,4,0,4" />
+                                <WrapPanel DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=DockPanel}}">
+                                    <Button Content="安装 / 更新" Command="{Binding InstallCommand}" />
+                                    <Button Content="订阅" Command="{Binding SubscribeCommand}" />
+                                    <Button Content="取消订阅" Command="{Binding UnsubscribeCommand}" />
+                                    <Button Content="打开网页" Command="{Binding OpenPageCommand}" />
+                                </WrapPanel>
+                                <TextBlock Text="{Binding Description}" TextWrapping="Wrap" Margin="0,6,0,0" />
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Grid>
+                </DockPanel>
+            </TabItem>
+
+            <!-- ===== NexusMods ===== -->
+            <TabItem x:Name="NexusTab" Header="NexusMods">
+                <DockPanel Margin="16" DataContext="{Binding Nexus}">
+                    <StackPanel DockPanel.Dock="Top">
+                        <TextBlock Text="{Binding KeyStatus}" Margin="0,0,0,4" />
+                        <WrapPanel>
+                            <Button Content="填写 API 密钥…" Command="{Binding SetKeyCommand}" />
+                            <Button Content="获取密钥（网页）" Command="{Binding GetKeyCommand}" />
+                            <Button Content="删除密钥" Command="{Binding ClearKeyCommand}" />
+                            <Button Content="粘贴 nxm 链接…" Command="{Binding PasteNxmCommand}" />
+                            <Button Content="设为 nxm 链接处理程序" Command="{Binding RegisterHandlerCommand}" />
+                            <Button Content="检查已安装 MOD 的更新" Command="{Binding CheckUpdatesCommand}" />
+                        </WrapPanel>
+                        <DockPanel Margin="0,4,0,6">
+                            <Button DockPanel.Dock="Right" Content="搜索" Command="{Binding SearchCommand}" />
+                            <CheckBox DockPanel.Dock="Right" Content="显示成人内容" IsChecked="{Binding IncludeAdult}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <ComboBox DockPanel.Dock="Right" Width="100" Margin="0,0,8,0" ItemsSource="{Binding Sorts}" SelectedItem="{Binding Sort}" />
+                            <TextBox Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,8,0" VerticalContentAlignment="Center"
+                                     ToolTip="输入名称搜索，或粘贴 MOD 页面地址 / MOD 编号">
+                                <TextBox.InputBindings>
+                                    <KeyBinding Key="Enter" Command="{Binding SearchCommand}" />
+                                </TextBox.InputBindings>
+                            </TextBox>
+                        </DockPanel>
+                        <WrapPanel>
+                            <Button Content="上一页" Command="{Binding PreviousPageCommand}" />
+                            <Button Content="下一页" Command="{Binding NextPageCommand}" />
+                            <TextBlock Text="{Binding Summary}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                        </WrapPanel>
+                    </StackPanel>
+                    <Border DockPanel.Dock="Bottom" Padding="0,8,0,0"
+                            Visibility="{Binding IsWorking, Converter={StaticResource BoolToVisibility}}">
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Content="取消" Command="{Binding CancelCommand}" Margin="8,0,0,0" />
+                            <TextBlock DockPanel.Dock="Top" Text="{Binding WorkText}" Margin="0,0,0,4" TextTrimming="CharacterEllipsis" />
+                            <ProgressBar Height="10" Minimum="0" Maximum="100" Value="{Binding Progress}"
+                                         IsIndeterminate="{Binding ProgressUnknown}" />
+                        </DockPanel>
+                    </Border>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="3*" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="2*" />
+                        </Grid.ColumnDefinitions>
+                        <ListView ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}">
+                            <ListView.View>
+                                <GridView>
+                                    <GridViewColumn Header="名称" Width="220" DisplayMemberBinding="{Binding Name}" />
+                                    <GridViewColumn Header="作者" Width="100" DisplayMemberBinding="{Binding Author}" />
+                                    <GridViewColumn Header="版本" Width="70" DisplayMemberBinding="{Binding Version}" />
+                                    <GridViewColumn Header="下载量" Width="70" DisplayMemberBinding="{Binding Downloads}" />
+                                    <GridViewColumn Header="更新" Width="90" DisplayMemberBinding="{Binding UpdatedText}" />
+                                </GridView>
+                            </ListView.View>
+                        </ListView>
+                        <DockPanel Grid.Column="2">
+                            <StackPanel DockPanel.Dock="Top" DataContext="{Binding Selected}">
+                                <Image Source="{Binding PictureUrl, TargetNullValue={x:Null}}" MaxHeight="160" Stretch="Uniform" HorizontalAlignment="Left" />
+                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="15" TextWrapping="Wrap" Margin="0,6,0,4" />
+                                <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" />
+                                <TextBlock Text="{Binding DataContext.SelectedInstalledText, RelativeSource={RelativeSource AncestorType=DockPanel, AncestorLevel=2}}"
+                                           Margin="0,4,0,4" />
+                            </StackPanel>
+                            <WrapPanel DockPanel.Dock="Bottom" Margin="0,6,0,0">
+                                <Button Content="安装所选文件" Command="{Binding InstallCommand}" />
+                                <Button Content="打开网页" Command="{Binding OpenPageCommand}" />
+                            </WrapPanel>
+                            <ListView ItemsSource="{Binding Files}" SelectedItem="{Binding SelectedFile}">
+                                <ListView.View>
+                                    <GridView>
+                                        <GridViewColumn Header="文件" Width="140" DisplayMemberBinding="{Binding Name}" />
+                                        <GridViewColumn Header="版本" Width="60" DisplayMemberBinding="{Binding Version}" />
+                                        <GridViewColumn Header="类别" Width="60" DisplayMemberBinding="{Binding CategoryText}" />
+                                        <GridViewColumn Header="大小" Width="60" DisplayMemberBinding="{Binding SizeText}" />
+                                        <GridViewColumn Header="上传" Width="80" DisplayMemberBinding="{Binding UploadedText}" />
+                                    </GridView>
+                                </ListView.View>
+                            </ListView>
+                        </DockPanel>
+                    </Grid>
                 </DockPanel>
             </TabItem>
 

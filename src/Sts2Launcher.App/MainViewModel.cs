@@ -5,6 +5,7 @@ using Sts2Launcher.Core.Games;
 using Sts2Launcher.Core.Launch;
 using Sts2Launcher.Core.Mods;
 using Sts2Launcher.Core.State;
+using Sts2Launcher.Core.Nexus;
 using Sts2Launcher.Core.Steam;
 
 namespace Sts2Launcher.App;
@@ -30,6 +31,7 @@ public sealed class ModRow : ObservableObject
     public string Author => Mod.Manifest.Author ?? "";
     public string Dependencies => string.Join(", ", Mod.Manifest.Dependencies.Select(d => d.Id));
     public string Description => Mod.Manifest.Description ?? "";
+    public string Source { get; init; } = "手动导入";
 
     public string OrderText => _order is { } o ? (o + 1).ToString() : "";
 
@@ -63,10 +65,12 @@ public sealed class MainViewModel : ObservableObject
     private string _log = "";
     private string _unmanagedModsText = "";
 
-    public MainViewModel(LauncherService service, SteamService steam)
+    public MainViewModel(LauncherService service, SteamService steam, NexusKeyStore nexusKeys)
     {
         _service = service;
         Steam = new SteamViewModel(service, steam, OnGameDownloaded, AppendLog);
+        Workshop = new WorkshopViewModel(service, steam, OnModsInstalled, AppendLog);
+        Nexus = new NexusViewModel(service, nexusKeys, OnModsInstalled, AppendLog);
         Profiles = new ObservableCollection<LaunchProfile>(service.State.Profiles);
         Games = new ObservableCollection<GameRecord>(service.State.Games);
         _selectedProfile = service.SelectedProfile;
@@ -110,6 +114,8 @@ public sealed class MainViewModel : ObservableObject
     }
 
     public SteamViewModel Steam { get; }
+    public WorkshopViewModel Workshop { get; }
+    public NexusViewModel Nexus { get; }
     public ObservableCollection<LaunchProfile> Profiles { get; }
     public ObservableCollection<GameRecord> Games { get; }
     public ObservableCollection<ModRow> Mods { get; } = [];
@@ -482,7 +488,10 @@ public sealed class MainViewModel : ObservableObject
         foreach (var mod in _service.Mods.List())
         {
             int index = profile?.EnabledMods.FindIndex(id => id.Equals(mod.Id, StringComparison.OrdinalIgnoreCase)) ?? -1;
-            Mods.Add(new ModRow(this, mod, index >= 0, index >= 0 ? index : null));
+            Mods.Add(new ModRow(this, mod, index >= 0, index >= 0 ? index : null)
+            {
+                Source = _service.ModSources.Get(mod.Id)?.Label ?? "手动导入",
+            });
         }
         SortMods();
     }
@@ -538,6 +547,12 @@ public sealed class MainViewModel : ObservableObject
         Raise(nameof(LaunchThroughSteam));
         Raise(nameof(CanChooseSteamLaunch));
         Raise(nameof(ProfileSummary));
+    }
+
+    private void OnModsInstalled()
+    {
+        RefreshMods();
+        RefreshProfileDetails();
     }
 
     private void OnGameDownloaded(GameRecord record)

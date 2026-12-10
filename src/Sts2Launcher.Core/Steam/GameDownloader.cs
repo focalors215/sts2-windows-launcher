@@ -73,6 +73,23 @@ public sealed class GameDownloader(SteamSession session, LauncherPaths paths)
         uint appId = app.AppId, depotId = app.DepotId;
         ulong manifest = manifestId.Value;
 
+        string target = TargetDirectory(branch, manifest);
+        Directory.CreateDirectory(target);
+        WriteMarker(target, new DownloadMarker(appId, depotId, manifest, branch, branchInfo?.BuildId ?? 0, false, DateTimeOffset.Now));
+
+        await FetchDepotAsync(appId, depotId, manifest, branch, target, progress, ct);
+        WriteMarker(target, new DownloadMarker(appId, depotId, manifest, branch, branchInfo?.BuildId ?? 0, true, DateTimeOffset.Now));
+        return target;
+    }
+
+    /// <summary>
+    /// Downloads one depot manifest into <paramref name="target"/>: files already there with the right hash are kept.
+    /// Also used for Workshop items, whose content lives in the workshop depot.
+    /// </summary>
+    internal async Task FetchDepotAsync(
+        uint appId, uint depotId, ulong manifest, string branch, string target, IProgress<DownloadProgress>? progress, CancellationToken ct)
+    {
+        session.EnsureLoggedOn();
         progress?.Report(new DownloadProgress("正在获取下载密钥…", 0, 0, 0, 0));
         var key = await session.Apps.GetDepotDecryptionKey(depotId, appId).ToTask().WaitAsync(ct);
         if (key.Result != EResult.OK)
@@ -89,10 +106,7 @@ public sealed class GameDownloader(SteamSession session, LauncherPaths paths)
         var depotManifest = await DownloadManifestAsync(pool, appId, depotId, manifest, branch, key.DepotKey, ct);
         if (depotManifest.Files is not { Count: > 0 } manifestFiles) throw new SteamDownloadException("文件清单是空的。");
         if (depotManifest.FilenamesEncrypted) throw new SteamDownloadException("无法解密文件清单。");
-
-        string target = TargetDirectory(branch, manifest);
         Directory.CreateDirectory(target);
-        WriteMarker(target, new DownloadMarker(appId, depotId, manifest, branch, branchInfo?.BuildId ?? 0, false, DateTimeOffset.Now));
 
         var byPath = new Dictionary<string, DepotManifest.FileData>(StringComparer.OrdinalIgnoreCase);
         var depotFiles = new List<DepotFile>();
@@ -142,9 +156,7 @@ public sealed class GameDownloader(SteamSession session, LauncherPaths paths)
                 Report("正在下载…");
             });
 
-        WriteMarker(target, new DownloadMarker(appId, depotId, manifest, branch, branchInfo?.BuildId ?? 0, true, DateTimeOffset.Now));
         Report("下载完成");
-        return target;
     }
 
     public static DownloadMarker? ReadMarker(string directory)

@@ -38,7 +38,7 @@ public static class Dialogs
         var dialog = new OpenFileDialog
         {
             Title = "选择 MOD 压缩包或 MOD 文件",
-            Filter = "MOD (*.zip;*.json;*.dll;*.pck)|*.zip;*.json;*.dll;*.pck|所有文件 (*.*)|*.*",
+            Filter = "MOD (*.zip;*.7z;*.rar;*.json;*.dll;*.pck)|*.zip;*.7z;*.rar;*.json;*.dll;*.pck|所有文件 (*.*)|*.*",
         };
         return dialog.ShowDialog(Owner) == true ? dialog.FileName : null;
     }

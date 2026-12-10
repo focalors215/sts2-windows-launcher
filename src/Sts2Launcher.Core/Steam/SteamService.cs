@@ -58,6 +58,8 @@ public sealed class SteamService(LauncherPaths paths, ISecretProtector protector
 
     public GameDownloader Downloader() => new(RequireSession(), paths);
 
+    public WorkshopClient Workshop(Mods.ModLibrary library, Mods.ModSourceStore sources) => new(RequireSession(), paths, library, sources);
+
     /// <summary>The game's save folder for the signed-in account: %APPDATA%\SlayTheSpire2\steam\&lt;SteamID64&gt;.</summary>
     public string SaveFolder()
     {
