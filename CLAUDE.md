@@ -1,0 +1,77 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What this is
+
+A native Windows (WPF, .NET 10) launcher for Slay the Spire 2. It reimplements the Android launcher [ModinMobileSTS/Sts2MobileLauncher](https://github.com/ModinMobileSTS/Sts2MobileLauncher) feature by feature; a local clone usually sits next to this repo at `../Sts2MobileLauncher` and is the reference for behaviour and file formats. User-facing text (UI, error messages, README) is Simplified Chinese; code and comments are English.
+
+## Commands
+
+```bash
+dotnet build Sts2Launcher.slnx
+dotnet test tests/Sts2Launcher.Core.Tests
+dotnet test tests/Sts2Launcher.Core.Tests --filter "FullyQualifiedName~WebDavTests"   # one class
+dotnet test tests/Sts2Launcher.Core.Tests --filter ToolsListSearchAndRead             # one test
+dotnet run --project src/Sts2Launcher.App                                            # Windows only
+dotnet publish src/Sts2Launcher.App -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o publish
+```
+
+- `Directory.Build.props` sets `TreatWarningsAsErrors`, nullable and latest C#. xUnit analyzer warnings (e.g. use `Assert.DoesNotContain` rather than `Assert.False(x.Any(...))`) and obsolete APIs (e.g. `Uri.EscapeUriString`) break the build.
+- CI (`.github/workflows/build.yml`, windows-latest) builds, tests and uploads the single-file `Sts2Launcher.exe` artifact on every push to `main`.
+- When developing on non-Windows: Core and tests build and run anywhere; the App (`net10.0-windows`, WPF) can at best compile, so XAML binding mistakes only surface at runtime on Windows. Bindings to read-only properties must be `Mode=OneWay` (`ProgressBar.Value`, `TextBox.Text`, `Run.Text` and `SelectedItem` default to two-way and crash at startup otherwise).
+
+## Architecture
+
+Three projects:
+
+- `src/Sts2Launcher.Core`: all logic, no UI. Internals are visible to the tests.
+- `src/Sts2Launcher.App`: WPF MVVM shell. AssemblyName is `Sts2Launcher`.
+- `tests/Sts2Launcher.Core.Tests`: xUnit. Tests use temp dirs with fake games and MODs (`TestFiles.cs`) and fake `HttpMessageHandler`s for network code (e.g. the in-memory `FakeDav` WebDAV server). They never touch real Steam, the network or real game files.
+
+### Core
+
+- `LauncherService` is the facade the UI uses for games, profiles, the MOD library and launching. It owns `LauncherState`, persisted by `LauncherStore` to `launcher.json`. `LauncherPaths` decides the data root: `%LOCALAPPDATA%\Sts2Launcher`, or `data\` next to the exe when `portable.txt` exists.
+- **Launch flow** (`Launch/`):
+  1. `ProfileValidator` checks the profile.
+  2. `ModDeployer` rebuilds `mods\_sts2launcher\` in the game folder. Hand-installed MODs in `mods\` are never touched.
+  3. `GameSettingsFile` enables MODs and sets their order in the game's `settings.save`, after backing it up.
+  4. `GameLauncher` starts the exe directly with `--rendering-driver <x> --force-steam off`. Steam-client launching was removed on purpose, so the game always runs without Steam. Its offline saves live in `%APPDATA%\SlayTheSpire2\default\1` (`SteamService.SaveFolder()`). Every save feature targets this folder.
+- **Steam** (`Steam/`, SteamKit2):
+  - `SteamSession` talks to Steam's servers directly, never the Steam client. `SteamService` wraps it.
+  - `GameDownloader.FetchDepotAsync` downloads depots. The game uses it, and so does the workshop (`WorkshopClient`).
+  - Account credentials go through `ISecretProtector` (DPAPI on Windows).
+- **Sync engine** (`Steam/Cloud/CloudSync.cs`) is shared by Steam Cloud and WebDAV:
+  - Anything implementing `ICloudRemote` can be synced.
+  - A per-file SHA-1 baseline from the last sync tells which side changed. A file changed on both sides raises `CloudConflictException` unless the call is forced.
+  - Before a pull it backs up through a hook, which both callers point at `SaveSnapshots`.
+  - `CloudPaths` is the allow-list of syncable save paths and blocks paths that escape the save folder.
+- **WebDAV** (`WebDav/`): `WebDavRemote` reproduces the Android layout exactly (`SlayTheSpire2/saves/<slot>/…` plus `.sts2re/manifest.json` holding SHA-1s) so phone and PC can share a folder. Keep that format compatible. The client refuses redirects and DTDs.
+- **Snapshots** (`Saves/SaveSnapshots.cs`): zips in the Android snapshot format, with a `sts2_local_save_snapshot.json` entry listing every path. Restore validates paths, the file list and CRCs before swapping folders.
+- **MOD sources**:
+  - `Mods/ModSourceStore` records where each MOD came from (Workshop or Nexus), for update checks.
+  - `Nexus/NexusClient` browses through the keyless v2 GraphQL API. Downloads need the user's API key: premium accounts download directly, others go through `nxm://` links.
+  - `IO/SafeZip` extracts zip, 7z and rar archives with limits on size and entry count and rejects unsafe paths.
+- **Logs and AI** (`Logs/`, `Llm/`):
+  - `LogCatalog` discovers log files.
+  - `LogTools` exposes exactly two read-only tools, `search_logs` and `read_lines`, addressed by catalog id (never by raw path). Tool names and arguments match the Android version.
+  - `ChatSession` drives any OpenAI-compatible Chat Completions endpoint, non-streaming.
+- Secrets (Steam refresh token, Nexus key, WebDAV password, AI key) are each stored through `IO/SecretFile` and `ISecretProtector`. They never go into JSON settings files.
+
+### App
+
+- `MainViewModel` owns one child view model per tab: `Steam`, `Workshop`, `Nexus`, `Saves`, `Logs`. Long-running tabs derive from `TaskViewModel`, which runs one cancellable job at a time and drives a progress bar.
+- `App.xaml.cs` builds the services and enforces a single instance (`NxmProtocol`: a named mutex, plus a named pipe that forwards `nxm://` links and activation to the running window).
+- The launch command calls `SavesViewModel.BeforeLaunchAsync` (WebDAV pull, depending on mode) before launching and `AfterLaunch` (push after the game exits, in full-auto mode) after.
+
+## Roadmap context
+
+The work follows agreed phases:
+
+1. Local launcher.
+2. Steam login, downloads and cloud saves.
+3. Workshop and NexusMods.
+4. Snapshots, WebDAV and logs/AI.
+5. Still to do: in-game features such as LAN play, built as PC MODs; per-profile save isolation is also open.
+
+Steam, Workshop, WebDAV and AI features are covered only by fakes in tests, not against real services.
