@@ -1,0 +1,524 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:app="clr-namespace:Sts2Launcher.App"
+        xmlns:state="clr-namespace:Sts2Launcher.Core.State;assembly=Sts2Launcher.Core"
+        xmlns:logs="clr-namespace:Sts2Launcher.Core.Logs;assembly=Sts2Launcher.Core"
+        xmlns:saves="clr-namespace:Sts2Launcher.Core.Saves;assembly=Sts2Launcher.Core"
+        xmlns:steam="clr-namespace:Sts2Launcher.Core.Steam;assembly=Sts2Launcher.Core"
+        xmlns:cloud="clr-namespace:Sts2Launcher.Core.Steam.Cloud;assembly=Sts2Launcher.Core"
+        xmlns:nexus="clr-namespace:Sts2Launcher.Core.Nexus;assembly=Sts2Launcher.Core"
+        x:Class="Sts2Launcher.App.MainWindow"
+        x:DataType="app:MainViewModel"
+        Title="杀戮尖塔 2 启动器"
+        Width="1040" Height="720" MinWidth="800" MinHeight="540"
+        WindowStartupLocation="CenterScreen">
+    <DockPanel>
+        <!-- Busy bar: shown during imports -->
+        <Border DockPanel.Dock="Bottom" Padding="12,6" IsVisible="{Binding IsBusy}">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Left" Text="{Binding BusyText}" Margin="0,0,12,0" VerticalAlignment="Center" />
+                <ProgressBar Minimum="0" Maximum="100" Value="{Binding Progress, Mode=OneWay}" />
+            </DockPanel>
+        </Border>
+
+        <TabControl x:Name="Tabs" Margin="8">
+            <!-- ===== 启动 ===== -->
+            <TabItem Header="启动">
+                <Grid Margin="8" ColumnDefinitions="*,16,*">
+                    <ScrollViewer Grid.Column="0">
+                        <StackPanel Margin="0,0,6,0">
+                            <TextBlock Classes="section" Text="启动配置" />
+                            <ComboBox ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfile}" Margin="0,0,0,8">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate x:DataType="state:LaunchProfile">
+                                        <TextBlock Text="{Binding Name}" />
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                            <WrapPanel>
+                                <Button Content="新建" Command="{Binding NewProfileCommand}" />
+                                <Button Content="复制" Command="{Binding CopyProfileCommand}" />
+                                <Button Content="重命名" Command="{Binding RenameProfileCommand}" />
+                                <Button Content="删除" Command="{Binding DeleteProfileCommand}" />
+                            </WrapPanel>
+
+                            <TextBlock Classes="section" Text="游戏" Margin="0,8,0,8" />
+                            <ComboBox ItemsSource="{Binding Games}" SelectedItem="{Binding ProfileGame}" Margin="0,0,0,4">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate x:DataType="state:GameRecord">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <TextBlock Text="{Binding Name}" />
+                                            <TextBlock Text="{Binding Version}" Opacity="0.65" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                            <TextBlock Classes="hint" Text="还没有游戏？到“游戏”页查找 Steam 版、添加文件夹或导入 macOS 版压缩包。" />
+
+                            <TextBlock Text="渲染方式" Margin="0,4,0,4" />
+                            <ComboBox ItemsSource="{Binding RenderingDrivers}" SelectedItem="{Binding RenderingDriver}" Margin="0,0,0,8" />
+
+                            <CheckBox IsChecked="{Binding IsolatedSaves}">
+                                <TextBlock Text="独立存档（这个配置用自己的存档、进度和游戏设置）" TextWrapping="Wrap" />
+                            </CheckBox>
+                            <TextBlock Classes="hint" Text="启动时启动器会把这个配置的存档换进游戏的存档文件夹，其他配置的存档放在旁边的 sts2launcher-profiles 文件夹里，互不影响。第一次使用是新存档，沿用当前的游戏设置。" />
+
+                            <TextBlock Text="额外启动参数（可选）" Margin="0,4,0,4" />
+                            <TextBox Text="{Binding LaunchArguments}" Margin="0,0,0,8" />
+
+                            <TextBlock Text="将要运行的命令" Margin="0,4,0,4" />
+                            <TextBox Classes="mono" Text="{Binding CommandPreview, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" Margin="0,0,0,4" />
+                            <TextBlock Classes="hint" Text="游戏总是以 --force-steam off 直接启动，不需要打开或登录 Steam 客户端。离线存档在 ~/Library/Application Support/SlayTheSpire2/default/1。" />
+
+                            <Button Content="启动游戏" Command="{Binding LaunchCommand}" Classes="accent" FontSize="18" Padding="28,10" Margin="0" />
+                            <TextBlock Text="{Binding ProfileSummary}" Classes="hint" Margin="0,8,0,0" />
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <DockPanel Grid.Column="2">
+                        <StackPanel DockPanel.Dock="Top">
+                            <TextBlock Classes="section" Text="检查结果" />
+                            <TextBlock Classes="hint" Text="没有发现问题。" IsVisible="{Binding !HasIssues}" />
+                            <ItemsControl ItemsSource="{Binding Issues}" Margin="0,0,0,8">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="x:String">
+                                        <TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,0,0,4" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Text="{Binding UnmanagedModsText}" Classes="hint" />
+                            <TextBlock Classes="section" Text="记录" Margin="0,8,0,8" />
+                        </StackPanel>
+                        <TextBox x:Name="LogBox" Classes="mono" Text="{Binding Log, Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" />
+                    </DockPanel>
+                </Grid>
+            </TabItem>
+
+            <!-- ===== 游戏 ===== -->
+            <TabItem Header="游戏">
+                <DockPanel Margin="8">
+                    <StackPanel DockPanel.Dock="Top">
+                        <TextBlock Classes="hint" Text="可以同时登记多个版本。Steam 版和本地文件夹只会被引用，不会被删除；“导入压缩包”会把 macOS 版游戏解压到启动器的数据目录。“添加文件夹”请选择装着 SlayTheSpire2.app 的那个文件夹。" />
+                        <WrapPanel>
+                            <Button Content="查找 Steam 版" Command="{Binding FindSteamCommand}" />
+                            <Button Content="添加文件夹…" Command="{Binding AddFolderCommand}" />
+                            <Button Content="导入压缩包…" Command="{Binding ImportGameZipCommand}" />
+                            <Button Content="重命名" Command="{Binding RenameGameCommand}" />
+                            <Button Content="打开文件夹" Command="{Binding OpenGameFolderCommand}" />
+                            <Button Content="移除" Command="{Binding RemoveGameCommand}" />
+                        </WrapPanel>
+                    </StackPanel>
+                    <DataGrid ItemsSource="{Binding Games}" SelectedItem="{Binding SelectedGame}">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="名称" Width="200" Binding="{Binding Name}" x:DataType="state:GameRecord" />
+                            <DataGridTextColumn Header="版本" Width="90" Binding="{Binding Version}" x:DataType="state:GameRecord" />
+                            <DataGridTextColumn Header="来源" Width="90" Binding="{Binding SourceLabel}" x:DataType="state:GameRecord" />
+                            <DataGridTextColumn Header="分支" Width="100" Binding="{Binding Branch}" x:DataType="state:GameRecord" />
+                            <DataGridTextColumn Header="位置" Width="*" Binding="{Binding Directory}" x:DataType="state:GameRecord" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </TabItem>
+
+            <!-- ===== MOD ===== -->
+            <TabItem Header="MOD">
+                <DockPanel Margin="8">
+                    <StackPanel DockPanel.Dock="Top">
+                        <TextBlock Classes="hint" Text="勾选表示在当前启动配置中启用，序号就是加载顺序。启动时启动器会把勾选的 MOD 放进游戏应用里的 Contents/MacOS/mods/_sts2launcher 文件夹，你手动放进 mods 的 MOD 不会被改动。" />
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                            <TextBlock Text="当前配置：" />
+                            <TextBlock Text="{Binding SelectedProfile.Name}" FontWeight="SemiBold" />
+                        </StackPanel>
+                        <WrapPanel>
+                            <Button Content="导入压缩包或文件…" Command="{Binding ImportModFileCommand}" />
+                            <Button Content="导入文件夹…" Command="{Binding ImportModFolderCommand}" />
+                            <Button Content="上移" Command="{Binding MoveModUpCommand}" />
+                            <Button Content="下移" Command="{Binding MoveModDownCommand}" />
+                            <Button Content="删除" Command="{Binding DeleteModCommand}" />
+                            <Button Content="打开 MOD 库" Command="{Binding OpenModLibraryCommand}" />
+                        </WrapPanel>
+                    </StackPanel>
+                    <TextBlock DockPanel.Dock="Bottom" Text="{Binding SelectedMod.Description}" Classes="hint" Margin="0,8,0,0" />
+                    <DataGrid ItemsSource="{Binding Mods}" SelectedItem="{Binding SelectedMod}">
+                        <DataGrid.Columns>
+                            <DataGridTemplateColumn Header="启用" Width="76">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate x:DataType="app:ModRow">
+                                        <CheckBox IsChecked="{Binding Enabled}" HorizontalAlignment="Center" MinWidth="0" />
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Header="顺序" Width="76" Binding="{Binding OrderText}" x:DataType="app:ModRow" />
+                            <DataGridTextColumn Header="名称" Width="190" Binding="{Binding Name}" x:DataType="app:ModRow" />
+                            <DataGridTextColumn Header="ID" Width="150" Binding="{Binding Id}" x:DataType="app:ModRow" />
+                            <DataGridTextColumn Header="版本" Width="80" Binding="{Binding Version}" x:DataType="app:ModRow" />
+                            <DataGridTextColumn Header="作者" Width="120" Binding="{Binding Author}" x:DataType="app:ModRow" />
+                            <DataGridTextColumn Header="前置" Width="140" Binding="{Binding Dependencies}" x:DataType="app:ModRow" />
+                            <DataGridTextColumn Header="来源" Width="100" Binding="{Binding Source}" x:DataType="app:ModRow" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </TabItem>
+
+            <!-- ===== 创意工坊 ===== -->
+            <TabItem Header="创意工坊">
+                <DockPanel Margin="8" DataContext="{Binding Workshop}" x:DataType="app:WorkshopViewModel">
+                    <StackPanel DockPanel.Dock="Top">
+                        <TextBlock Classes="hint" Text="需要先在 Steam 页面登录。安装的 MOD 会放进 MOD 库，之后在启动配置里勾选即可使用；不会改动 Steam 客户端的订阅下载目录。" />
+                        <DockPanel Margin="0,0,0,6">
+                            <Button DockPanel.Dock="Right" Content="搜索" Command="{Binding SearchCommand}" Margin="0" />
+                            <ComboBox DockPanel.Dock="Right" Width="120" Margin="0,0,8,0" ItemsSource="{Binding Sorts}" SelectedItem="{Binding Sort}" />
+                            <TextBox Text="{Binding SearchText}" Margin="0,0,8,0">
+                                <TextBox.KeyBindings>
+                                    <KeyBinding Gesture="Enter" Command="{Binding SearchCommand}" />
+                                </TextBox.KeyBindings>
+                            </TextBox>
+                        </DockPanel>
+                        <WrapPanel>
+                            <Button Content="我的订阅" Command="{Binding SubscriptionsCommand}" />
+                            <Button Content="安装全部订阅" Command="{Binding InstallSubscriptionsCommand}" />
+                            <Button Content="检查已安装物品的更新" Command="{Binding CheckUpdatesCommand}" />
+                            <Button Content="上一页" Command="{Binding PreviousPageCommand}" />
+                            <Button Content="下一页" Command="{Binding NextPageCommand}" />
+                            <TextBlock Text="{Binding Summary}" VerticalAlignment="Center" Margin="0,0,0,8" />
+                        </WrapPanel>
+                    </StackPanel>
+                    <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0" IsVisible="{Binding IsWorking}">
+                        <Button DockPanel.Dock="Right" Content="取消" Command="{Binding CancelCommand}" Margin="8,0,0,0" />
+                        <TextBlock DockPanel.Dock="Top" Text="{Binding WorkText}" Margin="0,0,0,4" TextTrimming="CharacterEllipsis" />
+                        <ProgressBar Minimum="0" Maximum="100" Value="{Binding Progress, Mode=OneWay}" IsIndeterminate="{Binding ProgressUnknown, Mode=OneWay}" />
+                    </DockPanel>
+                    <Grid ColumnDefinitions="3*,12,2*">
+                        <DataGrid ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="名称" Width="*" Binding="{Binding Title}" x:DataType="steam:WorkshopItem" />
+                                <DataGridTextColumn Header="更新" Width="100" Binding="{Binding UpdatedText}" x:DataType="steam:WorkshopItem" />
+                                <DataGridTextColumn Header="订阅数" Width="80" Binding="{Binding Subscriptions}" x:DataType="steam:WorkshopItem" />
+                                <DataGridTextColumn Header="大小" Width="80" Binding="{Binding SizeText}" x:DataType="steam:WorkshopItem" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <ScrollViewer Grid.Column="2">
+                            <StackPanel>
+                                <Image app:RemoteImage.Url="{Binding Selected.PreviewUrl}" MaxHeight="200" Stretch="Uniform" HorizontalAlignment="Left" />
+                                <TextBlock Text="{Binding Selected.Title}" FontWeight="SemiBold" FontSize="15" TextWrapping="Wrap" Margin="0,6,0,4" />
+                                <TextBlock Text="{Binding Selected.TagsText}" Opacity="0.65" TextWrapping="Wrap" />
+                                <TextBlock Text="{Binding SelectedInstalledText}" Margin="0,4,0,4" />
+                                <WrapPanel>
+                                    <Button Content="安装 / 更新" Command="{Binding InstallCommand}" />
+                                    <Button Content="订阅" Command="{Binding SubscribeCommand}" />
+                                    <Button Content="取消订阅" Command="{Binding UnsubscribeCommand}" />
+                                    <Button Content="打开网页" Command="{Binding OpenPageCommand}" />
+                                </WrapPanel>
+                                <SelectableTextBlock Text="{Binding Selected.Description}" TextWrapping="Wrap" Margin="0,6,0,0" />
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Grid>
+                </DockPanel>
+            </TabItem>
+
+            <!-- ===== NexusMods ===== -->
+            <TabItem x:Name="NexusTab" Header="NexusMods">
+                <DockPanel Margin="8" DataContext="{Binding Nexus}" x:DataType="app:NexusViewModel">
+                    <StackPanel DockPanel.Dock="Top">
+                        <TextBlock Text="{Binding KeyStatus}" TextWrapping="Wrap" Margin="0,0,0,4" />
+                        <WrapPanel>
+                            <Button Content="填写 API 密钥…" Command="{Binding SetKeyCommand}" />
+                            <Button Content="获取密钥（网页）" Command="{Binding GetKeyCommand}" />
+                            <Button Content="删除密钥" Command="{Binding ClearKeyCommand}" />
+                            <Button Content="粘贴 nxm 链接…" Command="{Binding PasteNxmCommand}" />
+                            <Button Content="设为 nxm 链接处理程序" Command="{Binding RegisterHandlerCommand}" />
+                            <Button Content="检查已安装 MOD 的更新" Command="{Binding CheckUpdatesCommand}" />
+                        </WrapPanel>
+                        <DockPanel Margin="0,0,0,6">
+                            <Button DockPanel.Dock="Right" Content="搜索" Command="{Binding SearchCommand}" Margin="0" />
+                            <CheckBox DockPanel.Dock="Right" Content="显示成人内容" IsChecked="{Binding IncludeAdult}" Margin="0,0,8,0" />
+                            <ComboBox DockPanel.Dock="Right" Width="120" Margin="0,0,8,0" ItemsSource="{Binding Sorts}" SelectedItem="{Binding Sort}" />
+                            <TextBox Text="{Binding SearchText}" Margin="0,0,8,0" Watermark="输入名称搜索，或粘贴 MOD 页面地址 / MOD 编号">
+                                <TextBox.KeyBindings>
+                                    <KeyBinding Gesture="Enter" Command="{Binding SearchCommand}" />
+                                </TextBox.KeyBindings>
+                            </TextBox>
+                        </DockPanel>
+                        <WrapPanel>
+                            <Button Content="上一页" Command="{Binding PreviousPageCommand}" />
+                            <Button Content="下一页" Command="{Binding NextPageCommand}" />
+                            <TextBlock Text="{Binding Summary}" VerticalAlignment="Center" Margin="0,0,0,8" />
+                        </WrapPanel>
+                    </StackPanel>
+                    <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0" IsVisible="{Binding IsWorking}">
+                        <Button DockPanel.Dock="Right" Content="取消" Command="{Binding CancelCommand}" Margin="8,0,0,0" />
+                        <TextBlock DockPanel.Dock="Top" Text="{Binding WorkText}" Margin="0,0,0,4" TextTrimming="CharacterEllipsis" />
+                        <ProgressBar Minimum="0" Maximum="100" Value="{Binding Progress, Mode=OneWay}" IsIndeterminate="{Binding ProgressUnknown, Mode=OneWay}" />
+                    </DockPanel>
+                    <Grid ColumnDefinitions="3*,12,2*">
+                        <DataGrid ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="名称" Width="*" Binding="{Binding Name}" x:DataType="nexus:NexusMod" />
+                                <DataGridTextColumn Header="作者" Width="100" Binding="{Binding Author}" x:DataType="nexus:NexusMod" />
+                                <DataGridTextColumn Header="版本" Width="70" Binding="{Binding Version}" x:DataType="nexus:NexusMod" />
+                                <DataGridTextColumn Header="下载量" Width="80" Binding="{Binding Downloads}" x:DataType="nexus:NexusMod" />
+                                <DataGridTextColumn Header="更新" Width="100" Binding="{Binding UpdatedText}" x:DataType="nexus:NexusMod" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <DockPanel Grid.Column="2">
+                            <StackPanel DockPanel.Dock="Top">
+                                <Image app:RemoteImage.Url="{Binding Selected.PictureUrl}" MaxHeight="150" Stretch="Uniform" HorizontalAlignment="Left" />
+                                <TextBlock Text="{Binding Selected.Name}" FontWeight="SemiBold" FontSize="15" TextWrapping="Wrap" Margin="0,6,0,4" />
+                                <TextBlock Text="{Binding Selected.Summary}" TextWrapping="Wrap" MaxLines="5" />
+                                <TextBlock Text="{Binding SelectedInstalledText}" Margin="0,4,0,4" />
+                            </StackPanel>
+                            <WrapPanel DockPanel.Dock="Bottom" Margin="0,6,0,0">
+                                <Button Content="安装所选文件" Command="{Binding InstallCommand}" />
+                                <Button Content="打开网页" Command="{Binding OpenPageCommand}" />
+                            </WrapPanel>
+                            <DataGrid ItemsSource="{Binding Files}" SelectedItem="{Binding SelectedFile}">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="文件" Width="*" Binding="{Binding Name}" x:DataType="nexus:NexusFile" />
+                                    <DataGridTextColumn Header="版本" Width="70" Binding="{Binding Version}" x:DataType="nexus:NexusFile" />
+                                    <DataGridTextColumn Header="类别" Width="70" Binding="{Binding CategoryText}" x:DataType="nexus:NexusFile" />
+                                    <DataGridTextColumn Header="大小" Width="70" Binding="{Binding SizeText}" x:DataType="nexus:NexusFile" />
+                                    <DataGridTextColumn Header="上传" Width="90" Binding="{Binding UploadedText}" x:DataType="nexus:NexusFile" />
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </DockPanel>
+                    </Grid>
+                </DockPanel>
+            </TabItem>
+
+            <!-- ===== Steam ===== -->
+            <TabItem Header="Steam">
+                <DockPanel Margin="8" DataContext="{Binding Steam}" x:DataType="app:SteamViewModel">
+                    <StackPanel DockPanel.Dock="Top">
+                        <TextBlock Classes="section" Text="账号" />
+                        <TextBlock Text="{Binding Status}" Margin="0,0,0,6" />
+                        <WrapPanel>
+                            <Button Content="账号密码登录…" Command="{Binding LoginCommand}" />
+                            <Button Content="扫码登录…" Command="{Binding QrLoginCommand}" />
+                            <Button Content="重新连接" Command="{Binding ReconnectCommand}" />
+                            <Button Content="退出登录" Command="{Binding LogoutCommand}" />
+                        </WrapPanel>
+                        <TextBlock Classes="hint" Text="直接连接 Steam 服务器，不需要打开 Steam 客户端。登录凭据用 macOS 钥匙串里的密钥加密保存在本机，密码不会保存。" />
+                    </StackPanel>
+
+                    <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0" IsVisible="{Binding IsWorking}">
+                        <Button DockPanel.Dock="Right" Content="取消" Command="{Binding CancelCommand}" Margin="8,0,0,0" />
+                        <TextBlock DockPanel.Dock="Top" Text="{Binding WorkText}" Margin="0,0,0,4" TextTrimming="CharacterEllipsis" />
+                        <ProgressBar Minimum="0" Maximum="100" Value="{Binding Progress, Mode=OneWay}" IsIndeterminate="{Binding ProgressUnknown, Mode=OneWay}" />
+                    </DockPanel>
+
+                    <Grid ColumnDefinitions="5*,16,6*">
+                        <ScrollViewer Grid.Column="0">
+                            <StackPanel Margin="0,0,6,0">
+                                <TextBlock Classes="section" Text="下载游戏" />
+                                <TextBlock Classes="hint" Text="从 Steam 下载 macOS 版游戏到启动器的数据目录，和 Steam 客户端里的那份互不影响，可以并存多个版本。" />
+                                <Button Content="读取可用版本" Command="{Binding LoadBranchesCommand}" />
+                                <TextBlock Text="分支" Margin="0,4,0,4" />
+                                <ComboBox ItemsSource="{Binding Branches}" SelectedItem="{Binding SelectedBranch}">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate x:DataType="steam:SteamBranch">
+                                            <TextBlock Text="{Binding Label}" />
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+                                <TextBlock Text="或指定清单 ID（下载旧版本，可选）" Margin="0,8,0,4" />
+                                <TextBox Text="{Binding ManifestIdText}" Margin="0,0,0,4" />
+                                <TextBlock Classes="hint" Text="旧版本的清单 ID 可以在 SteamDB 上 depot 2868842（macOS）的 Manifests 页面查到。" />
+                                <Button Content="下载" Command="{Binding DownloadCommand}" />
+                                <TextBlock Classes="hint" Text="下载中断后再点一次会接着下载，已完成的文件会校验后跳过。" />
+                            </StackPanel>
+                        </ScrollViewer>
+
+                        <DockPanel Grid.Column="2">
+                            <StackPanel DockPanel.Dock="Top">
+                                <TextBlock Classes="section" Text="云存档" />
+                                <TextBlock Classes="hint" Text="同步前会比较两边的改动：只有一边改过就直接同步；两边都改过会先问你。下载云存档前，本地存档会先打包备份。" />
+                                <TextBlock Text="{Binding SaveLabel, Mode=OneWay}" TextWrapping="Wrap" Margin="0,0,0,2" />
+                                <TextBox Text="{Binding SaveFolder, Mode=OneWay}" IsReadOnly="True" Margin="0,0,0,6" />
+                                <CheckBox Content="同时同步游戏设置（settings.save）" IsChecked="{Binding IncludeSettings}" Margin="0,0,0,6" />
+                                <WrapPanel>
+                                    <Button Content="比较" Command="{Binding CompareCommand}" />
+                                    <Button Content="下载云存档" Command="{Binding PullCommand}" />
+                                    <Button Content="上传本地存档" Command="{Binding PushCommand}" />
+                                    <Button Content="打开存档文件夹" Command="{Binding OpenSaveFolderCommand}" />
+                                    <Button Content="打开备份" Command="{Binding OpenBackupFolderCommand}" />
+                                </WrapPanel>
+                                <TextBlock Text="{Binding CloudSummary}" Margin="0,0,0,4" />
+                            </StackPanel>
+                            <DataGrid ItemsSource="{Binding CloudFiles}">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="文件" Width="*" Binding="{Binding LocalPath}" x:DataType="cloud:CloudFileStatus" />
+                                    <DataGridTextColumn Header="状态" Width="90" Binding="{Binding StateText}" x:DataType="cloud:CloudFileStatus" />
+                                    <DataGridTextColumn Header="云端时间" Width="130" Binding="{Binding Remote.Timestamp, StringFormat='{}{0:yyyy-MM-dd HH:mm}'}" x:DataType="cloud:CloudFileStatus" />
+                                    <DataGridTextColumn Header="来自" Width="90" Binding="{Binding Remote.Machine}" x:DataType="cloud:CloudFileStatus" />
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </DockPanel>
+                    </Grid>
+                </DockPanel>
+            </TabItem>
+
+            <!-- ===== 存档 ===== -->
+            <TabItem Header="存档">
+                <DockPanel Margin="8" DataContext="{Binding Saves}" x:DataType="app:SavesViewModel">
+                    <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0" IsVisible="{Binding IsWorking}">
+                        <Button DockPanel.Dock="Right" Content="取消" Command="{Binding CancelCommand}" Margin="8,0,0,0" />
+                        <TextBlock DockPanel.Dock="Top" Text="{Binding WorkText}" Margin="0,0,0,4" TextTrimming="CharacterEllipsis" />
+                        <ProgressBar IsIndeterminate="{Binding IsWorking}" />
+                    </DockPanel>
+                    <Grid ColumnDefinitions="*,16,*">
+                        <!-- Snapshots -->
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Top">
+                                <TextBlock Classes="section" Text="存档快照" />
+                                <TextBlock Classes="hint" Text="快照是整个存档文件夹的完整备份。下载云存档或 WebDAV 存档前、恢复快照前会自动拍一个。恢复时会先检查快照是否完整，不完整就不会动你的存档。" />
+                                <TextBlock Text="{Binding SaveLabel, Mode=OneWay}" TextWrapping="Wrap" Margin="0,0,0,2" />
+                                <TextBox Text="{Binding SaveFolder, Mode=OneWay}" IsReadOnly="True" Margin="0,0,0,6" />
+                                <WrapPanel>
+                                    <Button Content="立即拍快照" Command="{Binding TakeSnapshotCommand}" />
+                                    <Button Content="恢复所选" Command="{Binding RestoreCommand}" />
+                                    <Button Content="删除所选" Command="{Binding DeleteCommand}" />
+                                    <Button Content="刷新" Command="{Binding RefreshCommand}" />
+                                </WrapPanel>
+                                <WrapPanel>
+                                    <TextBlock Text="最多保留" VerticalAlignment="Center" Margin="0,0,6,8" />
+                                    <ComboBox Width="76" HorizontalAlignment="Left" Margin="0,0,0,8" ItemsSource="{Binding RetentionChoices}" SelectedItem="{Binding Retention}" />
+                                    <TextBlock Text="个快照" VerticalAlignment="Center" Margin="6,0,12,8" />
+                                    <Button Content="打开快照文件夹" Command="{Binding OpenSnapshotFolderCommand}" />
+                                    <Button Content="打开存档文件夹" Command="{Binding OpenSaveFolderCommand}" />
+                                </WrapPanel>
+                            </StackPanel>
+                            <DataGrid ItemsSource="{Binding Snapshots}" SelectedItem="{Binding Selected}">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="时间" Width="205" Binding="{Binding CreatedText}" x:DataType="saves:SaveSnapshot" />
+                                    <DataGridTextColumn Header="原因" Width="*" Binding="{Binding ReasonText}" x:DataType="saves:SaveSnapshot" />
+                                    <DataGridTextColumn Header="文件数" Width="70" Binding="{Binding FileCount}" x:DataType="saves:SaveSnapshot" />
+                                    <DataGridTextColumn Header="大小" Width="80" Binding="{Binding SizeText}" x:DataType="saves:SaveSnapshot" />
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </DockPanel>
+
+                        <!-- WebDAV -->
+                        <ScrollViewer Grid.Column="2">
+                            <StackPanel Margin="0,0,12,0">
+                                <TextBlock Classes="section" Text="WebDAV 存档同步" />
+                                <TextBlock Classes="hint" Text="用坚果云、Nextcloud、群晖等 WebDAV 网盘同步存档。和安卓版用同样的文件夹结构，手机和电脑填同一个“同步名称”就能互相同步。" />
+                                <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" Margin="0,0,0,4">
+                                    <TextBlock Text="模式" VerticalAlignment="Center" Margin="0,0,8,4" />
+                                    <ComboBox Grid.Column="1" ItemsSource="{Binding Modes}" SelectedItem="{Binding Mode}" Margin="0,0,0,4" />
+                                    <TextBlock Grid.Row="1" Text="地址" VerticalAlignment="Center" Margin="0,0,8,4" />
+                                    <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding Url, UpdateSourceTrigger=LostFocus}" Margin="0,0,0,4" Watermark="例如 https://dav.jianguoyun.com/dav/" />
+                                    <TextBlock Grid.Row="2" Text="用户名" VerticalAlignment="Center" Margin="0,0,8,4" />
+                                    <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding Username, UpdateSourceTrigger=LostFocus}" Margin="0,0,0,4" />
+                                    <TextBlock Grid.Row="3" Text="密码" VerticalAlignment="Center" Margin="0,0,8,4" />
+                                    <WrapPanel Grid.Row="3" Grid.Column="1">
+                                        <TextBlock Text="{Binding PasswordStatus}" VerticalAlignment="Center" Margin="0,0,8,8" />
+                                        <Button Content="设置密码…" Command="{Binding SetPasswordCommand}" />
+                                        <Button Content="清除" Command="{Binding ClearPasswordCommand}" />
+                                    </WrapPanel>
+                                    <TextBlock Grid.Row="4" Text="同步名称" VerticalAlignment="Center" Margin="0,0,8,4" />
+                                    <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding Slot, UpdateSourceTrigger=LostFocus}" Margin="0,0,0,4"
+                                             ToolTip.Tip="对应安卓版的“远端槽位”；不填时安卓版用启动配置的编号，默认是 default" />
+                                </Grid>
+                                <TextBlock Text="{Binding UrlWarning}" Foreground="#D13438" TextWrapping="Wrap" />
+                                <TextBlock Classes="hint" Text="{Binding RemoteFolderText}" Margin="0,0,0,4" />
+                                <CheckBox Content="同时同步游戏设置（settings.save）" IsChecked="{Binding IncludeSettings}" Margin="0,0,0,6" />
+                                <WrapPanel>
+                                    <Button Content="测试连接" Command="{Binding TestCommand}" />
+                                    <Button Content="比较" Command="{Binding CompareCommand}" />
+                                    <Button Content="下载到本地" Command="{Binding PullCommand}" />
+                                    <Button Content="上传到 WebDAV" Command="{Binding PushCommand}" />
+                                </WrapPanel>
+                                <TextBlock Classes="hint" Text="{Binding LastSyncText}" Margin="0,0,0,2" />
+                                <TextBlock Text="{Binding CloudSummary}" Margin="0,0,0,4" />
+                                <DataGrid ItemsSource="{Binding CloudFiles}" Height="180">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="文件" Width="*" Binding="{Binding LocalPath}" x:DataType="cloud:CloudFileStatus" />
+                                        <DataGridTextColumn Header="状态" Width="90" Binding="{Binding StateText}" x:DataType="cloud:CloudFileStatus" />
+                                        <DataGridTextColumn Header="WebDAV 时间" Width="130" Binding="{Binding Remote.Timestamp, StringFormat='{}{0:yyyy-MM-dd HH:mm}'}" x:DataType="cloud:CloudFileStatus" />
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Grid>
+                </DockPanel>
+            </TabItem>
+
+            <!-- ===== 日志 ===== -->
+            <TabItem Header="日志">
+                <Grid Margin="8" DataContext="{Binding Logs}" x:DataType="app:LogsViewModel" ColumnDefinitions="260,12,*" RowDefinitions="3*,8,2*">
+                    <DockPanel Grid.RowSpan="3">
+                        <WrapPanel DockPanel.Dock="Top">
+                            <Button Content="刷新" Command="{Binding RefreshCommand}" />
+                            <Button Content="打开游戏数据文件夹" Command="{Binding OpenFolderCommand}" />
+                        </WrapPanel>
+                        <ListBox ItemsSource="{Binding Logs}" SelectedItem="{Binding Selected}">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="logs:LogEntry">
+                                    <StackPanel Margin="0,2">
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Opacity="0.65" FontSize="11" TextTrimming="CharacterEllipsis">
+                                            <TextBlock.Text>
+                                                <MultiBinding StringFormat="{}{0}  {1}  {2}">
+                                                    <Binding Path="ModifiedText" />
+                                                    <Binding Path="SizeText" />
+                                                    <Binding Path="RelativePath" />
+                                                </MultiBinding>
+                                            </TextBlock.Text>
+                                        </TextBlock>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </DockPanel>
+
+                    <DockPanel Grid.Column="2">
+                        <DockPanel DockPanel.Dock="Top">
+                            <Button DockPanel.Dock="Right" Content="在访达中显示" Command="{Binding OpenFileCommand}" Margin="0,0,0,4" />
+                            <Button DockPanel.Dock="Right" Content="重新读取" Command="{Binding ReloadCommand}" Margin="0,0,8,4" />
+                            <CheckBox DockPanel.Dock="Right" Content="只看错误和警告" IsChecked="{Binding ProblemsOnly}" Margin="0,0,8,4" />
+                            <TextBlock Text="筛选：" VerticalAlignment="Center" />
+                            <TextBox Text="{Binding Filter}" Margin="0,0,8,4" />
+                        </DockPanel>
+                        <TextBlock DockPanel.Dock="Top" Text="{Binding ContentInfo}" Opacity="0.65" TextTrimming="CharacterEllipsis" Margin="0,0,0,4" />
+                        <TextBox Classes="mono" Text="{Binding Content, Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True" TextWrapping="NoWrap"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Auto" />
+                    </DockPanel>
+
+                    <DockPanel Grid.Column="2" Grid.Row="2">
+                        <DockPanel DockPanel.Dock="Top">
+                            <TextBlock DockPanel.Dock="Left" Classes="section" Text="AI 日志分析" Margin="0,0,12,4" VerticalAlignment="Center" />
+                            <Button DockPanel.Dock="Right" Content="删除密钥" Command="{Binding ClearAiKeyCommand}" Margin="0,0,0,4" />
+                            <Button DockPanel.Dock="Right" Content="AI 设置…" Command="{Binding ConfigureAiCommand}" Margin="0,0,8,4" />
+                            <TextBlock Text="{Binding AiStatus}" Opacity="0.65" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        </DockPanel>
+                        <DockPanel DockPanel.Dock="Bottom" Margin="0,6,0,0">
+                            <Button DockPanel.Dock="Right" Content="新对话" Command="{Binding NewChatCommand}" Margin="0" />
+                            <Button DockPanel.Dock="Right" Content="取消" Command="{Binding CancelCommand}" Margin="0,0,8,0" />
+                            <Button DockPanel.Dock="Right" Content="发送" Command="{Binding AskCommand}" Margin="0,0,8,0" />
+                            <Button DockPanel.Dock="Right" Content="分析最近的崩溃" Command="{Binding AnalyzeCommand}" Margin="0,0,8,0" />
+                            <TextBox Text="{Binding Question}" Margin="0,0,8,0">
+                                <TextBox.KeyBindings>
+                                    <KeyBinding Gesture="Enter" Command="{Binding AskCommand}" />
+                                </TextBox.KeyBindings>
+                            </TextBox>
+                        </DockPanel>
+                        <TextBlock DockPanel.Dock="Bottom" Text="{Binding WorkText}" Opacity="0.65" Margin="0,4,0,0" IsVisible="{Binding IsWorking}" />
+                        <TextBox x:Name="ConversationBox" Text="{Binding Conversation, Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" />
+                    </DockPanel>
+                </Grid>
+            </TabItem>
+
+            <!-- ===== 关于 ===== -->
+            <TabItem Header="关于">
+                <StackPanel Margin="8">
+                    <TextBlock Classes="section" Text="杀戮尖塔 2 启动器（macOS）" />
+                    <TextBlock Classes="hint" Text="非官方工具，与 Mega Crit 无关。需要你自己拥有正版《杀戮尖塔 2》。" />
+                    <TextBlock Text="启动器数据目录：" Margin="0,8,0,4" />
+                    <TextBox Text="{Binding DataRoot, Mode=OneWay}" IsReadOnly="True" Margin="0,0,0,8" />
+                    <Button Content="打开数据目录" Command="{Binding OpenDataFolderCommand}" />
+                    <TextBlock Classes="hint" Margin="0,8,0,0" Text="想把数据放在启动器旁边（便携模式）：在启动器 .app 所在的文件夹里新建一个名为 portable.txt 的空文件。" />
+                </StackPanel>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</Window>

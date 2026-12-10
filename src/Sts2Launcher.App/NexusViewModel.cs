@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using System.Windows;
 using Sts2Launcher.Core;
 using Sts2Launcher.Core.Mods;
 using Sts2Launcher.Core.Nexus;
@@ -169,7 +168,7 @@ public sealed class NexusViewModel : TaskViewModel
         KeyStatus = !_client.HasKey
             ? "未填写 API 密钥：可以浏览和搜索，下载需要密钥。"
             : _user == null ? "已保存 API 密钥。" : $"已登录：{_user.Name}（{(_user.IsPremium ? "高级会员，可直接下载" : "普通会员，需要在网页上点下载")}）";
-        CommandManagerRefresh();
+        Dialogs.RefreshCommands();
     }
 
     private async void SetKey()
@@ -320,7 +319,4 @@ public sealed class NexusViewModel : TaskViewModel
             }
         });
     }
-
-    private static void CommandManagerRefresh() =>
-        Application.Current?.Dispatcher.InvokeAsync(System.Windows.Input.CommandManager.InvalidateRequerySuggested);
 }

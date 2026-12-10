@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 jobs:
-  build:
+  windows:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -35,3 +35,30 @@ jobs:
         with:
           name: Sts2Launcher-win-x64
           path: publish/Sts2Launcher.exe
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Test
+        run: dotnet test tests/Sts2Launcher.Core.Tests -c Release
+
+      - name: Build app bundles
+        run: |
+          mac/build-app.sh arm64
+          mac/build-app.sh x64
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Sts2Launcher-macos-arm64
+          path: publish/Sts2Launcher-macos-arm64.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Sts2Launcher-macos-x64
+          path: publish/Sts2Launcher-macos-x64.zip

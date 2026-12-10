@@ -1,10 +1,12 @@
-# 杀戮尖塔 2 启动器（Windows）
+# 杀戮尖塔 2 启动器（Windows / macOS）
 
-一个原生 Windows 启动器，用来管理《杀戮尖塔 2》电脑版的多个版本、启动配置和 MOD。功能参照安卓启动器 [Sts2MobileLauncher](https://github.com/ModinMobileSTS/Sts2MobileLauncher)，代码是用 C# 重新编写的，不包含任何游戏文件。
+一个原生的 Windows 和 macOS 启动器，用来管理《杀戮尖塔 2》电脑版的多个版本、启动配置和 MOD。功能参照安卓启动器 [Sts2MobileLauncher](https://github.com/ModinMobileSTS/Sts2MobileLauncher)，代码是用 C# 重新编写的，不包含任何游戏文件。
 
 > 非官方项目，与 Mega Crit 无关。你需要自己拥有正版游戏。
 
 ## 当前功能（第一至五阶段）
+
+两个版本功能相同。下面的路径和说法以 Windows 为例，macOS 上的不同之处见 [macOS 版](#macos-版)。
 
 - **游戏版本**：自动查找 Steam 版；添加已有的游戏文件夹；把电脑版游戏压缩包导入为独立副本，多个版本可以并存。会识别并拒绝安卓专用的游戏包。
 - **启动配置**：每个配置选择一个游戏版本、一组 MOD 和加载顺序、启动参数。可以新建、复制、重命名、删除。
@@ -27,14 +29,48 @@
   - 加入的人打开“加入”页面，输入房主的 IP 和端口（也可以写成 `IP:端口`），按回车或“加入”。上次的地址会记住。
   - 每台电脑会生成一个固定的随机玩家编号，多个玩家可以同时加入，读取联机存档时身份保持一致。联机冒险结束后，加入的一方也会正常更新解锁进度。
   - 联机双方的游戏版本和“影响玩法”的 MOD 要一致（游戏自己会检查）；这个 MOD 不影响玩法，所以不要求对方也装。
-  - 第一次开房时 Windows 防火墙可能弹窗，请允许“专用网络”。不在同一局域网时可以用 Tailscale、ZeroTier 等虚拟局域网。
+  - 第一次开房时 Windows 防火墙可能弹窗，请允许“专用网络”（macOS 询问时点“允许”）。不在同一局域网时可以用 Tailscale、ZeroTier 等虚拟局域网。
 
 后续计划：联机细节（自定义玩家编号、兼容 MOD 名单、人数上限）、全部解锁、启动器检查更新。
+
+## macOS 版
+
+> macOS 版目前只用模拟的游戏目录测试过，还没有在真实的 Mac 和游戏上验证。
+
+需要 macOS 12 或更新版本。Apple 芯片（M 系列）用 `Sts2Launcher-macos-arm64.zip`，Intel Mac 用 `Sts2Launcher-macos-x64.zip`。
+
+### 安装和第一次打开
+
+1. 解压，把“杀戮尖塔2启动器.app”拖进“应用程序”文件夹。
+2. 启动器没有苹果开发者签名，第一次打开可能被系统拦下：打开“系统设置 → 隐私与安全性”，在页面下方点“仍要打开”（macOS 14 及更早版本：按住 Control 点图标，选“打开”）。
+3. 如果提示“已损坏”，在“终端”里运行一次：
+
+   ```bash
+   xattr -cr "/Applications/杀戮尖塔2启动器.app"
+   ```
+
+4. 第一次启动游戏时，macOS 可能不允许启动器往游戏里放 MOD：打开“系统设置 → 隐私与安全性 → App 管理”，打开本启动器的开关，然后重新打开启动器。
+5. 保存密码或密钥时，系统可能询问是否允许访问钥匙串，请选“始终允许”。
+
+### 和 Windows 版的不同
+
+| | macOS |
+|---|---|
+| Steam 版游戏位置 | `~/Library/Application Support/Steam/steamapps/common/Slay the Spire 2/SlayTheSpire2.app` |
+| “添加文件夹” | 选择装着 `SlayTheSpire2.app` 的那个文件夹 |
+| MOD 放置位置 | `SlayTheSpire2.app/Contents/MacOS/mods/_sts2launcher/` |
+| 离线存档 | `~/Library/Application Support/SlayTheSpire2/default/1` |
+| 渲染方式 | 默认不指定；Intel Mac 黑屏时试 OpenGL |
+| 密码和密钥 | 加密保存在本机，加密用的钥匙存在 macOS 钥匙串 |
+| 下载游戏、导入压缩包 | 只接受 macOS 版游戏 |
+
+局域网联机时，如果系统询问是否允许游戏接收传入连接，请点“允许”。
 
 ## 数据存放位置
 
 - 启动器数据：`%LOCALAPPDATA%\Sts2Launcher\`（配置 `launcher.json`、MOD 库 `mods\`、导入和下载的游戏 `games\`、Steam 登录凭据和云存档备份 `steam\`）。
-- 便携模式：在 `Sts2Launcher.exe` 旁边放一个空的 `portable.txt`，数据会放在旁边的 `data\` 里。
+  macOS 上是 `~/Library/Application Support/Sts2Launcher/`。
+- 便携模式：在 `Sts2Launcher.exe`（macOS：启动器的 `.app`）旁边放一个空的 `portable.txt`，数据会放在旁边的 `data` 文件夹里。
 
 ## 构建
 
@@ -52,7 +88,13 @@ dotnet run --project src/Sts2Launcher.App
 dotnet publish src/Sts2Launcher.App -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o publish
 ```
 
-推送到 GitHub 后，Actions 会在 Windows 上自动构建、测试，并上传 `Sts2Launcher.exe`。
+生成 macOS 应用（在 Mac 或 Linux 上运行，结果在 `publish/`；`arm64` 是 Apple 芯片，`x64` 是 Intel）：
+
+```bash
+mac/build-app.sh arm64
+```
+
+推送到 GitHub 后，Actions 会自动构建和测试，并上传 Windows 的 `Sts2Launcher.exe` 和 macOS 的两个 zip。
 
 ### 游戏内 MOD
 
@@ -68,7 +110,9 @@ $env:STS2_REFERENCE_DIR = "C:\...\Slay the Spire 2\data_sts2_windows_x86_64"
 | 目录 | 内容 |
 |---|---|
 | `src/Sts2Launcher.Core` | 与界面无关的逻辑：游戏识别和导入、MOD 库、启动配置、启动流程、Steam 登录 / 下载 / 云存档（`Steam\`） |
-| `src/Sts2Launcher.App` | WPF 界面 |
+| `src/Sts2Launcher.App` | Windows 界面（WPF）和两个版本共用的界面逻辑（`*ViewModel.cs`） |
+| `src/Sts2Launcher.Mac` | macOS 界面（Avalonia） |
+| `mac/` | macOS 打包脚本和 `Info.plist` |
 | `mods/` | 游戏内 MOD 源码（局域网联机） |
 | `tests/Sts2Launcher.Core.Tests` | 单元测试，只使用临时生成的假游戏和假 MOD |
 

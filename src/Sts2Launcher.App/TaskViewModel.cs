@@ -80,7 +80,7 @@ public abstract class TaskViewModel : ObservableObject
             IsWorking = false;
             WorkText = "";
             Progress = 0;
-            System.Windows.Input.CommandManager.InvalidateRequerySuggested();
+            Dialogs.RefreshCommands();
         }
     }
 }

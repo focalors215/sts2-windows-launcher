@@ -49,6 +49,27 @@ public static class Dialogs
         return dialog.ShowDialog(Owner) == true ? dialog.FolderName : null;
     }
 
+    /// <summary>Yes / No / Cancel: true, false or null.</summary>
+    public static bool? YesNoCancel(string message) => Show(message, MessageBoxButton.YesNoCancel, MessageBoxImage.Question) switch
+    {
+        MessageBoxResult.Yes => true,
+        MessageBoxResult.No => false,
+        _ => null,
+    };
+
+    /// <summary>Runs on the UI thread and waits.</summary>
+    public static void OnUiThread(Action action) => Application.Current.Dispatcher.Invoke(action);
+
+    /// <summary>Queues work for the UI thread.</summary>
+    public static void PostToUiThread(Action action) => Application.Current?.Dispatcher.InvokeAsync(action);
+
+    /// <summary>Asks every button to check again whether it should be enabled.</summary>
+    public static void RefreshCommands() => PostToUiThread(System.Windows.Input.CommandManager.InvalidateRequerySuggested);
+
+    /// <summary>Shows a file selected in Explorer.</summary>
+    public static void RevealFile(string path) =>
+        Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = false })?.Dispose();
+
     public static void OpenFolder(string path)
     {
         if (!System.IO.Directory.Exists(path)) System.IO.Directory.CreateDirectory(path);
