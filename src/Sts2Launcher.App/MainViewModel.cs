@@ -107,6 +107,7 @@ public sealed class MainViewModel : ObservableObject
         OpenUpdatePageCommand = new RelayCommand(() => Dialogs.OpenUrl(_newRelease?.PageUrl ?? UpdateChecker.ReleasesPage));
         if (service.State.CheckForUpdates) CheckForUpdate(manual: false);
         NavigateCommand = new RelayCommand(p => CurrentPage = p as string ?? "首页");
+        ToggleSidebarCommand = new RelayCommand(_ => SidebarVisible = !SidebarVisible);
         Wizard = new WizardViewModel(service, this);
 
         if (service.SetAsideBrokenStateFile != null)
@@ -145,6 +146,11 @@ public sealed class MainViewModel : ObservableObject
     private string _currentPage = "首页";
     /// <summary>The page (tab header) to show; the window follows this.</summary>
     public string CurrentPage { get => _currentPage; set => Set(ref _currentPage, value); }
+
+    /// <summary>The navigation sidebar can be hidden for more room; it is shown by default so it stays discoverable.</summary>
+    public bool SidebarVisible { get => _sidebarVisible; set => Set(ref _sidebarVisible, value); }
+    private bool _sidebarVisible = true;
+    public RelayCommand ToggleSidebarCommand { get; }
 
     // ----- Home page -----
 

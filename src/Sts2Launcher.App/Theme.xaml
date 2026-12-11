@@ -1,5 +1,6 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:local="clr-namespace:Sts2Launcher.App">
     <!--
         Design notes. The launcher is dressed like the game's own furniture: blue-grey spire stone, bone-coloured
         text, brass trim like the card frames, and ember red only where the game uses it (the energy orb) and for
@@ -554,7 +555,44 @@
         </Style.Triggers>
     </Style>
 
-    <!-- ===== Sidebar navigation (the main TabControl): plain words, a brass marker on the current page. ===== -->
+    <!-- A 32x32 icon-only button (above the 28 pt desktop default). Always give it ToolTip and AutomationProperties.Name. -->
+    <Style x:Key="IconButton" TargetType="Button">
+        <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+        <Setter Property="Width" Value="32" />
+        <Setter Property="Height" Value="32" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Bd" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="4">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
+                                          TextElement.FontFamily="{StaticResource IconFont}" TextElement.FontSize="14" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource HoverBrush}" />
+                            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SelectionBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource BrassBrush}" />
+                            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <BooleanToVisibilityConverter x:Key="ThemeBoolToVisibility" />
+    <local:InverseBoolToVisibilityConverter x:Key="ThemeInverseBoolToVisibility" />
+
+    <!-- ===== Sidebar navigation (the main TabControl): plain words, a brass marker on the current page.
+         The sidebar is the glass layer: translucent over the window's Acrylic backdrop (SidebarSurfaceBrush), with a
+         hairline highlight on its edge. The content column stays opaque. It can be hidden (Ctrl+B). ===== -->
     <Style x:Key="NavTabItem" TargetType="TabItem">
         <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
         <Setter Property="Cursor" Value="Hand" />
@@ -593,15 +631,21 @@
                 <ControlTemplate TargetType="TabControl">
                     <Grid>
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="200" />
+                            <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <Border Background="{DynamicResource SidebarBrush}" BorderBrush="{DynamicResource NavBorderBrush}" BorderThickness="0,0,1,0">
+                        <Border Width="200" Background="{DynamicResource SidebarSurfaceBrush}" BorderBrush="{DynamicResource GlassEdgeBrush}" BorderThickness="0,0,1,0"
+                                Visibility="{Binding DataContext.SidebarVisible, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource ThemeBoolToVisibility}}">
                             <DockPanel>
-                                <StackPanel DockPanel.Dock="Top" Margin="24,28,16,26">
-                                    <TextBlock Text="杀戮尖塔 2" Style="{StaticResource Display}" FontSize="22" />
-                                    <TextBlock Text="启动器" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0" />
-                                </StackPanel>
+                                <Grid DockPanel.Dock="Top" Margin="24,28,8,26">
+                                    <StackPanel>
+                                        <TextBlock Text="杀戮尖塔 2" Style="{StaticResource Display}" FontSize="22" />
+                                        <TextBlock Text="启动器" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0" />
+                                    </StackPanel>
+                                    <Button Style="{StaticResource IconButton}" Content="&#xE700;" HorizontalAlignment="Right" VerticalAlignment="Top"
+                                            Margin="0,-6,0,0" Command="{Binding DataContext.ToggleSidebarCommand, RelativeSource={RelativeSource TemplatedParent}}"
+                                            ToolTip="隐藏侧栏（Ctrl+B）" AutomationProperties.Name="隐藏侧栏" />
+                                </Grid>
                                 <TextBlock DockPanel.Dock="Bottom" Margin="24,0,16,18" Foreground="{DynamicResource MutedBrush}" FontSize="12"
                                            Text="非官方工具，与 Mega Crit 无关" TextWrapping="Wrap" />
                                 <ScrollViewer VerticalScrollBarVisibility="Auto">
@@ -609,7 +653,7 @@
                                 </ScrollViewer>
                             </DockPanel>
                         </Border>
-                        <Grid Grid.Column="1">
+                        <Grid Grid.Column="1" Background="{DynamicResource InkBrush}">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="*" />
@@ -628,6 +672,11 @@
                                 </TextBlock.Style>
                             </TextBlock>
                             <ContentPresenter x:Name="PART_SelectedContentHost" Grid.Row="1" ContentSource="SelectedContent" Margin="16,0,16,8" />
+                            <Button Style="{StaticResource IconButton}" Content="&#xE700;" HorizontalAlignment="Left" VerticalAlignment="Top"
+                                    Margin="4,4,0,0" Grid.RowSpan="2" Panel.ZIndex="1"
+                                    Command="{Binding DataContext.ToggleSidebarCommand, RelativeSource={RelativeSource TemplatedParent}}"
+                                    Visibility="{Binding DataContext.SidebarVisible, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource ThemeInverseBoolToVisibility}}"
+                                    ToolTip="显示侧栏（Ctrl+B）" AutomationProperties.Name="显示侧栏" />
                         </Grid>
                     </Grid>
                 </ControlTemplate>

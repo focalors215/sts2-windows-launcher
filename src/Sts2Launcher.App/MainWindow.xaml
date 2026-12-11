@@ -5,10 +5,11 @@
         Title="杀戮尖塔 2 启动器"
         Width="1180" Height="760" MinWidth="900" MinHeight="580"
         WindowStartupLocation="CenterScreen"
-        Background="{DynamicResource InkBrush}" Foreground="{DynamicResource TextBrush}"
+        Background="{DynamicResource WindowBackdropBrush}" Foreground="{DynamicResource TextBrush}"
         FontFamily="{StaticResource BodyFont}" FontSize="13">
     <Window.InputBindings>
         <KeyBinding Modifiers="Control" Key="Enter" Command="{Binding LaunchCommand}" />
+        <KeyBinding Modifiers="Control" Key="B" Command="{Binding ToggleSidebarCommand}" />
     </Window.InputBindings>
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
@@ -16,7 +17,21 @@
     </Window.Resources>
 
     <Grid>
+        <!-- The app; blurred while the first-run guide (a glass sheet) floats above it. -->
         <DockPanel>
+            <DockPanel.Style>
+                <Style TargetType="DockPanel">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding Wizard.IsOpen}" Value="True">
+                            <Setter Property="Effect">
+                                <Setter.Value>
+                                    <BlurEffect Radius="18" KernelType="Gaussian" />
+                                </Setter.Value>
+                            </Setter>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </DockPanel.Style>
         <!-- Busy bar: shown during imports -->
         <Border DockPanel.Dock="Bottom" Padding="20,10" Background="{DynamicResource SidebarBrush}"
                 BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0"
@@ -917,9 +932,9 @@
 
         <!-- ===== First-run guide (overlay) ===== -->
         <Grid DataContext="{Binding Wizard}" Visibility="{Binding IsOpen, Converter={StaticResource BoolToVisibility}}">
-            <Border Background="{DynamicResource ScrimBrush}" />
-            <Border Width="620" VerticalAlignment="Center" HorizontalAlignment="Center" Background="{DynamicResource SlateBrush}"
-                    BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" CornerRadius="6">
+            <Border Background="{DynamicResource OverlayScrimBrush}" />
+            <Border Width="620" VerticalAlignment="Center" HorizontalAlignment="Center" Background="{DynamicResource GlassPanelBrush}"
+                    BorderBrush="{DynamicResource GlassEdgeBrush}" BorderThickness="1" CornerRadius="10">
                 <Border.Effect>
                     <DropShadowEffect BlurRadius="30" ShadowDepth="8" Direction="270" Opacity="0.5" Color="Black" />
                 </Border.Effect>

@@ -43,7 +43,7 @@ public partial class App : Application
             var ai = new Sts2Launcher.Core.Llm.LlmSettingsStore(Path.Combine(_paths.DataRoot, "ai"), protector);
             var viewModel = new MainViewModel(service, _steam, nexusKeys, webDav, ai);
             var window = new MainWindow { DataContext = viewModel };
-            Appearance.TrackTitleBar(window);
+            Appearance.TrackWindow(window);
             MainWindow = window;
             window.Show();
 
