@@ -2,6 +2,7 @@
 # Builds the macOS app bundle and zips it into publish/.
 # Usage: mac/build-app.sh [arm64|x64] [extra dotnet publish arguments]
 # Default is the architecture of this machine. arm64 = Apple Silicon, x64 = Intel.
+# The version comes from Directory.Build.props unless VERSION is set (the release workflow sets it from the tag).
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 arch="${1:-}"
@@ -20,9 +21,9 @@ zip="$root/publish/Sts2Launcher-macos-$arch.zip"
 rm -rf "$work" "$zip"
 mkdir -p "$app/Contents/MacOS"
 
+version="${VERSION:-$(sed -n 's|.*<Version>\(.*\)</Version>.*|\1|p' "$root/Directory.Build.props")}"
 dotnet publish "$root/src/Sts2Launcher.Mac" -c Release -r "osx-$arch" --self-contained true \
-    -p:DebugType=none -p:DebugSymbols=false -o "$app/Contents/MacOS" "$@"
-version="$(sed -n 's|.*<Version>\(.*\)</Version>.*|\1|p' "$root/Directory.Build.props")"
+    -p:DebugType=none -p:DebugSymbols=false -p:Version="$version" -o "$app/Contents/MacOS" "$@"
 sed "s|__VERSION__|$version|g" "$root/mac/Info.plist" > "$app/Contents/Info.plist"
 chmod +x "$app/Contents/MacOS/Sts2Launcher"
 

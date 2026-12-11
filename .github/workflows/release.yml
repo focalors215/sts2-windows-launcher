@@ -1,6 +1,6 @@
 name: release
 
-# Push a tag like v0.5.0 to build, test and publish a GitHub Release with the single-file exe.
+# Push a tag like v0.5.0 to build, test and publish a GitHub Release with the Windows exe and the macOS apps.
 on:
   push:
     tags: ["v*"]
@@ -53,3 +53,38 @@ jobs:
           $notes = if (Test-Path "release-notes/${{ github.ref_name }}.md") { "release-notes/${{ github.ref_name }}.md" } else { $null }
           if ($notes) { gh release create "${{ github.ref_name }}" $name "$name.sha256" --title "${{ github.ref_name }}" --notes-file $notes }
           else { gh release create "${{ github.ref_name }}" $name "$name.sha256" --title "${{ github.ref_name }}" --generate-notes }
+
+  # Adds the macOS apps to the release the Windows job has just created.
+  macos:
+    needs: release
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Test
+        run: dotnet test tests/Sts2Launcher.Core.Tests -c Release
+
+      - name: Build app bundles
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          export VERSION="${TAG#v}"
+          mac/build-app.sh arm64
+          mac/build-app.sh x64
+
+      - name: Upload to the release
+        env:
+          TAG: ${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd publish
+          for arch in arm64 x64; do
+            name="Sts2Launcher-$TAG-macos-$arch.zip"
+            cp "Sts2Launcher-macos-$arch.zip" "$name"
+            shasum -a 256 "$name" > "$name.sha256"
+            gh release upload "$TAG" "$name" "$name.sha256"
+          done

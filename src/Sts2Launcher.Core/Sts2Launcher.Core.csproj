@@ -15,6 +15,7 @@
     <!-- MODs the launcher ships (built from mods/, see mods/build-mods.sh). Resource names keep the file names. -->
     <!-- LAN player IDs: the same code the in-game MOD uses. -->
     <Compile Include="../../mods/Sts2LauncherLan/LanIdentity.cs" Link="Lan/LanIdentity.cs" />
+    <Compile Include="../../mods/Sts2LauncherBigRoom/RoomSize.cs" Link="Lan/RoomSize.cs" />
     <EmbeddedResource Include="BuiltinMods/**/*" LogicalName="builtin/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
   <ItemGroup>

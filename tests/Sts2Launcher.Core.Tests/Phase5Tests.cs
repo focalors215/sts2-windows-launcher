@@ -21,8 +21,11 @@ public class BuiltinModTests
         Assert.True(mod!.Manifest.HasDll);
         Assert.True(File.Exists(Path.Combine(mod.Directory, "sts2launcher_lan.dll")));
         Assert.Equal(ModSourceKind.Builtin, first.ModSources.Get("sts2launcher_lan")!.Kind);
-        Assert.Equal(2, first.BuiltinModsInstalled.Count);
+        Assert.Equal(3, first.BuiltinModsInstalled.Count);
         Assert.NotNull(first.Mods.Find(LauncherService.ToolsModId));
+        // Changes the network format, so the game must require it of everyone in the room.
+        string bigRoom = first.Mods.Find("sts2launcher_bigroom")!.Directory;
+        Assert.Contains("\"affects_gameplay\": true", File.ReadAllText(Path.Combine(bigRoom, "sts2launcher_bigroom.json")));
 
         Assert.Empty(new LauncherService(paths).BuiltinModsInstalled);
 
@@ -82,6 +85,8 @@ public class LanSettingsTests
         Assert.Equal(987654321UL, file.PeerId);
         file.PlayerName = "小明";
         file.CompatibilityModNames = ["AndroidOnlyMod", " ", "AndroidOnlyMod"];
+        Assert.Equal(8, file.MaxPlayers);
+        file.MaxPlayers = 12;
         file.Save();
 
         var again = LanSettingsFile.Load(temp.Path);
@@ -89,6 +94,21 @@ public class LanSettingsTests
         Assert.Equal(["AndroidOnlyMod"], again.CompatibilityModNames);
         Assert.Equal(6863101390720938074UL, again.PeerId);
         Assert.Equal(987654321UL, again.RandomPeerId);
+        Assert.Equal(12, again.MaxPlayers);
         Assert.Contains("10.0.0.2", File.ReadAllText(file.FilePath));
+    }
+
+    [Theory]
+    [InlineData("{}", 8)]
+    [InlineData("{\"max_players\":6}", 6)]
+    [InlineData("{\"max_players\":\"16\"}", 16)]
+    [InlineData("{\"max_players\":2}", 5)]
+    [InlineData("{\"max_players\":999}", 16)]
+    [InlineData("{\"max_players\":\"many\"}", 8)]
+    public void RoomSizeStaysInRange(string json, int expected)
+    {
+        using var temp = new TempDir();
+        File.WriteAllText(Path.Combine(temp.Path, LanIdentity.SettingsFileName), json);
+        Assert.Equal(expected, LanSettingsFile.Load(temp.Path).MaxPlayers);
     }
 }

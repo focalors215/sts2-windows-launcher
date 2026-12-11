@@ -350,6 +350,14 @@
                         <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap"
                                    Text="游戏会比对双方“影响玩法”的 MOD 名单，不一致就拒绝加入。如果对方装了只能在他那边运行的 MOD（例如安卓专用的），可以把它的名称填在这里，假装自己也装了。只在确定不影响联机同步时使用。" />
 
+                        <TextBlock Style="{StaticResource SectionTitle}" Text="超过 4 人联机（实验）" Margin="0,16,0,8" />
+                        <WrapPanel Margin="0,0,0,6">
+                            <TextBlock Text="房间人数上限" VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <ComboBox Width="70" ItemsSource="{Binding MaxPlayerChoices}" SelectedItem="{Binding MaxPlayers}" />
+                        </WrapPanel>
+                        <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap"
+                                   Text="要超过 4 人，所有人都在启动配置里勾选“超过 4 人联机（启动器）”MOD（只加入别人房间的人还要勾选“局域网联机”）。人数上限只看房主这边的设置。和手机版、其他解除人数限制的 MOD 不通用。人数越多，界面越挤，超过 8 人可能显示异常。" />
+
                         <WrapPanel Margin="0,8,0,0">
                             <Button Content="保存" Command="{Binding SaveCommand}" />
                             <Button Content="重新读取" Command="{Binding ReloadCommand}" />

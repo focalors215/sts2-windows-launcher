@@ -1,13 +1,15 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Sts2Launcher.Core.IO;
+using Sts2LauncherBigRoom;
 using Sts2LauncherLan;
 
 namespace Sts2Launcher.Core.Lan;
 
 /// <summary>
-/// The LAN MOD's settings file in the game's user folder (%APPDATA%\SlayTheSpire2\sts2launcher_lan.json). The launcher
-/// edits only the player name and the compatibility MOD names; fields the MOD keeps (peer ID, last address) are preserved.
+/// The multiplayer MODs' settings file in the game's user folder (%APPDATA%\SlayTheSpire2\sts2launcher_lan.json). The
+/// launcher edits only the player name, the compatibility MOD names and the room size; fields the LAN MOD keeps (peer ID,
+/// last address) are preserved.
 /// </summary>
 public sealed class LanSettingsFile(string userDataDir)
 {
@@ -15,6 +17,8 @@ public sealed class LanSettingsFile(string userDataDir)
 
     public string PlayerName { get; set; } = "";
     public List<string> CompatibilityModNames { get; set; } = [];
+    /// <summary>Seats when hosting with the big-room MOD enabled.</summary>
+    public int MaxPlayers { get; set; } = RoomSize.Default;
     public ulong? RandomPeerId { get; private set; }
 
     /// <summary>The peer ID this computer joins with (null until the MOD has run once and no name is set).</summary>
@@ -27,6 +31,7 @@ public sealed class LanSettingsFile(string userDataDir)
         file.PlayerName = LanIdentity.NormalizeName(json["player_name"]?.ToString() ?? "");
         file.CompatibilityModNames = (json["compatibility_mod_names"] as JsonArray ?? [])
             .Select(n => n?.ToString().Trim() ?? "").Where(n => n.Length > 0).Distinct(StringComparer.Ordinal).ToList();
+        file.MaxPlayers = RoomSize.Parse(json[RoomSize.SettingsKey]?.ToString());
         if (ulong.TryParse(json["peer_id"]?.ToString(), out ulong id) && id > LanIdentity.ReservedMax) file.RandomPeerId = id;
         return file;
     }
@@ -41,6 +46,7 @@ public sealed class LanSettingsFile(string userDataDir)
             names.Add(name);
         }
         json["compatibility_mod_names"] = names;
+        json[RoomSize.SettingsKey] = RoomSize.Clamp(MaxPlayers);
         Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
         FileUtil.WriteAllTextAtomic(FilePath, json.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
     }

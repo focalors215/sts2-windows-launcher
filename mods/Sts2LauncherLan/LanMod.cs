@@ -239,8 +239,10 @@ public static class LanMod
         if (addresses.Count == 0) body.AppendLine(T($"（没找到本机局域网地址）端口 {DefaultPort}", $"(no LAN address found) port {DefaultPort}"));
         foreach (string address in addresses) body.AppendLine($"{address}:{DefaultPort}");
         body.AppendLine();
-        body.Append(T("如果 Windows 弹出防火墙提示，请允许“专用网络”访问。不在同一局域网时，可以用 Tailscale、ZeroTier 等虚拟局域网工具。",
-            "If Windows Firewall asks, allow access on private networks. Across the internet, use a virtual LAN such as Tailscale or ZeroTier."));
+        body.Append(OS.GetName() == "macOS"
+            ? T("如果系统询问是否允许游戏接受传入的网络连接，请点“允许”。", "If macOS asks whether the game may accept incoming connections, allow it. ")
+            : T("如果 Windows 弹出防火墙提示，请允许“专用网络”访问。", "If Windows Firewall asks, allow access on private networks. "));
+        body.Append(T("不在同一局域网时，可以用 Tailscale、ZeroTier 等虚拟局域网工具。", "Across the internet, use a virtual LAN such as Tailscale or ZeroTier."));
         Popup(T("局域网房间已开启", "LAN game ready"), body.ToString());
     }
 

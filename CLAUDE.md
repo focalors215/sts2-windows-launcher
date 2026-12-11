@@ -20,7 +20,7 @@ mac/build-app.sh arm64                                                          
 ```
 
 - `Directory.Build.props` sets `TreatWarningsAsErrors`, nullable and latest C#. xUnit analyzer warnings (e.g. use `Assert.DoesNotContain` rather than `Assert.False(x.Any(...))`) and obsolete APIs (e.g. `Uri.EscapeUriString`) break the build.
-- The repo is public; `.github/workflows/release.yml` publishes a Release for `v*` tags using `release-notes/<tag>.md` (Windows zip only).
+- The repo is public; `.github/workflows/release.yml` publishes a Release for `v*` tags using `release-notes/<tag>.md`: the Windows job creates it, then a macOS job adds the arm64 and x64 app zips.
 - CI (`.github/workflows/build.yml`) runs on every push to `main`: a windows-latest job uploads the single-file `Sts2Launcher.exe`, a macos-latest job tests and uploads the arm64 and x64 app zips (it is also the only place the real Keychain test runs).
 - When developing on non-Windows: Core and tests build and run anywhere; the App (`net10.0-windows`, WPF) can at best compile, so XAML binding mistakes only surface at runtime on Windows. Bindings to read-only properties must be `Mode=OneWay` (`ProgressBar.Value`, `TextBox.Text`, `Run.Text` and `SelectedItem` default to two-way and crash at startup otherwise).
 
@@ -88,7 +88,9 @@ Four projects:
 - `mods/Sts2LauncherLan` (net9.0, Harmony patches) is the LAN multiplayer MOD. It references the game's `sts2.dll`/`0Harmony.dll` from `STS2_REFERENCE_DIR`, so it is not in the solution or CI. Rebuild with `mods/build-mods.sh` (or `.ps1`; extra args such as `--no-restore` pass through to `dotnet build`), which copies the DLL into `src/Sts2Launcher.Core/BuiltinMods/sts2launcher_lan/`. Bump the version in `sts2launcher_lan.json` when the DLL changes, or installed copies will not update.
 - The game (with `--force-steam off`) already hosts over ENet on port 33771 (host net ID 1); its join screen only connected to 127.0.0.1 with client ID 1000. The MOD prefixes `NJoinFriendScreen.FastMpJoin` with an IP/port form, joins via `JoinGameAsync(new ENetClientConnectionInitializer(peerId, host, port))` with a persistent random peer ID (`user://sts2launcher_lan.json`), postfixes both `StartHostAsync` methods to show local IPv4 addresses, and during `ProgressSaveManager.UpdateWithRunData` reports the game's net ID as the local player ID so clients get post-run progress. Members are patched by name, so check them against each new game version.
 - The LAN MOD also names players (`Host` / `Player NNNN`, own name from settings) and appends `compatibility_mod_names` to `ModManager.GetGameplayRelevantModNameList` (what `PeerVersionInfo` compares). Its settings file `%APPDATA%\SlayTheSpire2\sts2launcher_lan.json` is shared with the launcher (`Lan/LanSettingsFile`, which only touches `player_name` and `compatibility_mod_names`). `LanIdentity.cs` (name → peer ID, same SHA-256 mapping as the Android launcher) is compiled into Core too.
-- `mods/Sts2LauncherTools` (`sts2launcher_tools`) carries out launcher requests left as flag files in the save account folder; so far `sts2launcher_unlock_all.flag` (`LauncherService.RequestUnlockAll`), applied after `SaveManager.InitProgressData` by running the game's own `UnlockConsoleCmd` with `all`.
+- `mods/Sts2LauncherTools` (`sts2launcher_tools`) carries out launcher requests left as flag files in the save account folder; so far `sts2launcher_unlock_all.flag` (`LauncherService.RequestUnlockAll`), applied after `SaveManager.InitProgressData` by running the game's own `UnlockConsoleCmd` with `all`. It also adds the singleplayer pause menu's retry button (`QuickRestart.cs`), which reloads the autosave with the same calls as the main menu's continue button.
+- `mods/Sts2LauncherBigRoom` (`sts2launcher_bigroom`, `affects_gameplay: true`) allows 5-16 players: widens the lobby seat field from 2 to 4 bits and the player list length from 3 to 5 (`WireFormat.cs`; all or nothing with the capacity patches), and adds campfire seats and treasure relic holders. The host's limit is `max_players` in `sts2launcher_lan.json`; `RoomSize.cs` is compiled into Core too.
+- Patches can be checked without running the game: load the real `sts2.dll` in a console app on .NET 9 (the game's Harmony does not support .NET 10), apply the MOD's patch classes by reflection and round-trip the lobby messages. On an ARM machine, re-tag a scratch copy of the x64 assemblies first.
 - `Endpoint.cs` is pure logic and is also compiled into the tests. Never commit game files or decompiled game code.
 
 ## Roadmap context
@@ -100,6 +102,6 @@ The work follows agreed phases:
 3. Workshop and NexusMods.
 4. Snapshots, WebDAV and logs/AI.
 5. In-game features as PC MODs: LAN play done (needs real two-PC testing). Per-profile save isolation done.
-6. Android-parity extras done: player name/ID and compatibility MOD names, unlock-all, normal/MOD save transfer, MOD auto-fix, update check, save ZIP import/export, Supply Station, first-run guide, home dashboard, redesigned UI. Still open: rooms over 4 players (existing MODs such as RMP cover it), quick restart.
+6. Android-parity extras done: player name/ID and compatibility MOD names, unlock-all, normal/MOD save transfer, MOD auto-fix, update check, save ZIP import/export, Supply Station, first-run guide, home dashboard, redesigned UI, quick restart, rooms over 4 players. Quick restart and big rooms have not been played in the real game yet.
 
 Steam, Workshop, WebDAV and AI features are covered only by fakes in tests, not against real services.

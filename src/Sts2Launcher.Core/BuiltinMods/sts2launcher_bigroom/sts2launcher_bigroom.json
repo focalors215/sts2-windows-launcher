@@ -1,0 +1,10 @@
+{
+  "id": "sts2launcher_bigroom",
+  "name": "超过 4 人联机（启动器）",
+  "author": "Sts2WindowsLauncher",
+  "description": "房间可以进 5～16 人（默认 8 人，在启动器“联机”页设置）。所有玩家都要启用这个 MOD；不要和其他解除人数限制的 MOD 一起用。实验功能。",
+  "version": "1.0.0",
+  "has_pck": false,
+  "has_dll": true,
+  "affects_gameplay": true
+}

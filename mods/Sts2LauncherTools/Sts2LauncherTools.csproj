@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
-    In-game helper MOD (unlock all, requested from the launcher). It compiles against the game's own assemblies, which are not in this repository:
+    In-game helper MOD (quick restart, and unlock all requested from the launcher). It compiles against the game's own assemblies, which are not in this repository:
     set STS2_REFERENCE_DIR to the game's data_sts2_windows_x86_64 folder (it holds sts2.dll and 0Harmony.dll), then run
     mods/build-mods.ps1 (or build-mods.sh). The output DLL is copied into the launcher, which ships and installs it.
   -->
@@ -11,7 +11,7 @@
     <Nullable>disable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
-    <Version>1.0.0</Version>
+    <Version>1.1.0</Version>
     <GenerateDependencyFile>false</GenerateDependencyFile>
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
     <ReferenceDir>$(STS2_REFERENCE_DIR)</ReferenceDir>

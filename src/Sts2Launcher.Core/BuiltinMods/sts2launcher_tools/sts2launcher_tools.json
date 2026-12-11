@@ -2,8 +2,8 @@
   "id": "sts2launcher_tools",
   "name": "启动器工具",
   "author": "Sts2WindowsLauncher",
-  "description": "执行启动器里发起的操作，例如“全部解锁”。不改变游戏玩法。",
-  "version": "1.0.0",
+  "description": "单人游戏的暂停菜单多一个“重打”按钮（读取自动存档，重打当前房间）；执行启动器里发起的“全部解锁”。",
+  "version": "1.1.0",
   "has_pck": false,
   "has_dll": true,
   "affects_gameplay": false

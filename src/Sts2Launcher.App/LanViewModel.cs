@@ -1,11 +1,12 @@
 using System.IO;
 using Sts2Launcher.Core;
 using Sts2Launcher.Core.Lan;
+using Sts2LauncherBigRoom;
 using Sts2LauncherLan;
 
 namespace Sts2Launcher.App;
 
-/// <summary>The LAN tab: options for the built-in LAN MOD, saved to its settings file in the game's user folder.</summary>
+/// <summary>The LAN tab: options for the built-in multiplayer MODs, saved to their settings file in the game's user folder.</summary>
 public sealed class LanViewModel : ObservableObject
 {
     private readonly LauncherService _service;
@@ -13,6 +14,7 @@ public sealed class LanViewModel : ObservableObject
     private string _playerName = "";
     private string _compatibilityNames = "";
     private ulong? _randomPeerId;
+    private int _maxPlayers = RoomSize.Default;
 
     public LanViewModel(LauncherService service, Action<string> log)
     {
@@ -42,6 +44,14 @@ public sealed class LanViewModel : ObservableObject
         set => Set(ref _compatibilityNames, value);
     }
 
+    public IReadOnlyList<int> MaxPlayerChoices { get; } = Enumerable.Range(RoomSize.Min, RoomSize.Max - RoomSize.Min + 1).ToList();
+
+    public int MaxPlayers
+    {
+        get => _maxPlayers;
+        set => Set(ref _maxPlayers, value);
+    }
+
     public string PeerIdText
     {
         get
@@ -62,6 +72,7 @@ public sealed class LanViewModel : ObservableObject
         _randomPeerId = file.RandomPeerId;
         PlayerName = file.PlayerName;
         CompatibilityNames = string.Join(Environment.NewLine, file.CompatibilityModNames);
+        MaxPlayers = file.MaxPlayers;
         Raise(nameof(PeerIdText));
     }
 
@@ -74,6 +85,7 @@ public sealed class LanViewModel : ObservableObject
             file.CompatibilityModNames = CompatibilityNames
                 .Split(['\r', '\n', ',', '，'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                 .ToList();
+            file.MaxPlayers = MaxPlayers;
             file.Save();
             Reload();
             _log($"已保存联机设置：{file.FilePath}。下次进入游戏时生效。");

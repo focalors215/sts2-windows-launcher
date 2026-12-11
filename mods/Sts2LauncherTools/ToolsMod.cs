@@ -9,8 +9,9 @@ using MegaCrit.Sts2.Core.Saves;
 namespace Sts2LauncherTools;
 
 /// <summary>
-/// Carries out requests the launcher leaves as flag files in the save account folder (the one the launcher swaps per
-/// profile, so a request follows the profile it was made for).
+/// Small helpers: the pause menu's retry button (<see cref="QuickRestart"/>), and carrying out requests the launcher
+/// leaves as flag files in the save account folder (the one the launcher swaps per profile, so a request follows the
+/// profile it was made for).
 /// <list type="bullet">
 /// <item><c>sts2launcher_unlock_all.flag</c>: when progress loads, run the game's own developer command <c>unlock all</c>
 /// (cards, relics, potions, monsters, events, acts, epochs, ascensions) and save. Current runs are kept.</item>
@@ -25,12 +26,16 @@ public static class ToolsMod
     {
         var harmony = new Harmony("sts2launcher.tools");
         var target = AccessTools.Method(typeof(SaveManager), "InitProgressData");
-        if (target == null)
+        if (target == null) Log("SaveManager.InitProgressData not found in this game version; unlock-all is unavailable.");
+        else harmony.Patch(target, postfix: new HarmonyMethod(typeof(ToolsMod), nameof(ProgressLoadedPostfix)));
+        try
         {
-            Log("SaveManager.InitProgressData not found in this game version; unlock-all is unavailable.");
-            return;
+            QuickRestart.Apply(harmony);
         }
-        harmony.Patch(target, postfix: new HarmonyMethod(typeof(ToolsMod), nameof(ProgressLoadedPostfix)));
+        catch (Exception exception)
+        {
+            Log("Quick restart is unavailable: " + exception);
+        }
         Log("Launcher tools MOD loaded.");
     }
 
@@ -51,5 +56,5 @@ public static class ToolsMod
         }
     }
 
-    private static void Log(string message) => GD.Print("[sts2launcher_tools] " + message);
+    internal static void Log(string message) => GD.Print("[sts2launcher_tools] " + message);
 }

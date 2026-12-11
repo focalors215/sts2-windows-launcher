@@ -8,11 +8,11 @@
 
 到 [Releases](https://github.com/focalors215/sts2-windows-launcher/releases) 下载最新的 `Sts2Launcher-*-win-x64.zip`，解压后运行 `Sts2Launcher.exe`。自带 .NET 运行库，不需要另外安装。
 
-macOS 版还没有放进 Releases，获取和安装方法见 [macOS 版](#macos-版)。
+macOS 版从 v0.6.0 之后的版本起也放在 Releases 里，下载和安装方法见 [macOS 版](#macos-版)。
 
 ## 当前功能
 
-两个版本的基础功能相同；v0.6.0 新增的界面（首页、新手引导、深色主题）以及存档转移、一键修复、存档 ZIP、尖塔补给站、检查更新的界面入口目前只在 Windows 版。下面的路径和说法以 Windows 为例，macOS 上的不同之处见 [macOS 版](#macos-版)。
+Windows 版和 macOS 版功能相同。下面的路径和说法以 Windows 为例，macOS 上的不同之处见 [macOS 版](#macos-版)。
 
 - **界面**：深色主题，左侧导航。第一次打开时有新手引导（找游戏、存档和 MOD 的注意事项、联机名字），之后可以在首页重新打开。
 - **首页**：当前配置的游戏版本、启用 / 已装 MOD 数、本地存档栏位和占用空间、存档快照数，一键启动，以及常用操作的快捷入口。
@@ -43,18 +43,23 @@ macOS 版还没有放进 Releases，获取和安装方法见 [macOS 版](#macos-
   - 第一次开房时 Windows 防火墙可能弹窗，请允许“专用网络”（macOS 询问时点“允许”）。不在同一局域网时可以用 Tailscale、ZeroTier 等虚拟局域网。
   - “联机”页可以设置玩家名称（游戏里自己显示这个名称，别人显示为“玩家 xxxx”；名称同时决定联机编号，和安卓启动器的“自定义玩家 ID”算法相同，同名就是同一个玩家），以及“兼容 MOD 名单”（对方装了只能在他那边运行的 MOD 时，把名称填进来以通过游戏的 MOD 一致性检查）。
 - **全部解锁**：在“存档”页点“全部解锁…”，下次用当前配置启动时，启动器自带的“启动器工具”MOD 会执行游戏自带的开发者命令 `unlock all`（角色、卡牌、遗物、药水、事件、怪物、纪元、进阶）。只作用于当前配置的存档，解锁前自动拍快照，进行中的冒险不受影响。
+- **快速重开**：在启动配置里勾选“启动器工具”MOD 后，单人游戏的暂停菜单多一个“重打”按钮：直接读取自动存档，重打当前房间，不用先退回主菜单。装了 quickRestart2 MOD 时不重复添加。
+- **超过 4 人联机**（实验功能）：启动器自带的“超过 4 人联机（启动器）”MOD 把房间上限提高到 5～16 人（在“联机”页设置，默认 8，只看房主的设置），并为第 5 个及以后的玩家补上营火座位和宝箱房的遗物位。
+  - 它改变了联机数据的格式，**所有玩家都要启用**（游戏会检查，缺的人进不来）。和手机版、RMP 等其他解除人数限制的 MOD 不通用，也不要同时启用。
+  - 房主只勾这个就能开房；加入的人还要勾选“局域网联机（启动器）”。
+  - 和启用任何 MOD 一样，游戏会改用 MOD 存档。超过 8 人时界面会很挤。
 
 - **检查更新**：启动时检查 GitHub 上有没有新版本（可在“关于”页关闭或手动检查），有新版本时首页会提示，点“下载新版本”打开发布页。
 
-后续可能：超过 4 人的联机房间（可以先用现成的 MOD，例如 RMP）、暂停菜单快速重开。
+快速重开和超过 4 人联机还没有在真实游戏里实际玩过（只验证过补丁能打到游戏代码上、16 人的联机数据能正确收发），遇到问题欢迎反馈。
 
 ## macOS 版
 
 > macOS 版目前只用模拟的游戏目录测试过，还没有在真实的 Mac 和游戏上验证。
 
-安装包在 GitHub Actions 最近一次构建的产物（Artifacts）里，也可以按“构建”一节自己生成。
+安装包在 [Releases](https://github.com/focalors215/sts2-windows-launcher/releases) 里（名字带 `macos` 的压缩包，v0.6.0 之后的版本才有）；最新的开发版在 GitHub Actions 的构建产物（Artifacts）里，也可以按“构建”一节自己生成。
 
-需要 macOS 12 或更新版本。Apple 芯片（M 系列）用 `Sts2Launcher-macos-arm64.zip`，Intel Mac 用 `Sts2Launcher-macos-x64.zip`。
+需要 macOS 12 或更新版本。Apple 芯片（M 系列）用文件名里带 `arm64` 的压缩包，Intel Mac 用带 `x64` 的。
 
 ### 安装和第一次打开
 
@@ -131,9 +136,11 @@ $env:STS2_REFERENCE_DIR = "C:\...\Slay the Spire 2\data_sts2_windows_x86_64"
 | `src/Sts2Launcher.App` | Windows 界面（WPF）和两个版本共用的界面逻辑（`*ViewModel.cs`） |
 | `src/Sts2Launcher.Mac` | macOS 界面（Avalonia） |
 | `mac/` | macOS 打包脚本和 `Info.plist` |
-| `mods/` | 游戏内 MOD 源码（局域网联机、启动器工具） |
+| `mods/` | 游戏内 MOD 源码（局域网联机、启动器工具、超过 4 人联机） |
 | `tests/Sts2Launcher.Core.Tests` | 单元测试，只使用临时生成的假游戏和假 MOD |
 
 ## 许可
 
 MIT，见 [LICENSE](LICENSE)。
+
+游戏内 MOD 的“快速重开”和超过 4 人时的营火、宝箱房布局改写自安卓启动器 [Sts2MobileLauncher](https://github.com/ModinMobileSTS/Sts2MobileLauncher) 的兼容包（MIT）；联机数据的加宽方式与 Remove Multiplayer Player Limit（CC0）相同。
