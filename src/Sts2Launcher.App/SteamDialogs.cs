@@ -30,7 +30,7 @@ public static class SteamDialogs
         panel.Children.Add(new TextBlock
         {
             Text = "密码只发给 Steam，启动器不会保存。登录成功后只在本机保存加密的登录凭据。",
-            Foreground = Brushes.Gray, TextWrapping = TextWrapping.Wrap, MaxWidth = 300, Margin = new Thickness(0, 0, 0, 12),
+            Foreground = (Brush)Application.Current.FindResource("MutedBrush"), TextWrapping = TextWrapping.Wrap, MaxWidth = 300, Margin = new Thickness(0, 0, 0, 12),
         });
         panel.Children.Add(buttons);
 
@@ -58,7 +58,7 @@ public static class SteamDialogs
             panel.Children.Add(new TextBlock
             {
                 Text = "Steam App → 右下角盾牌（Steam 令牌）→ 扫描二维码。关闭此窗口可取消。",
-                Foreground = Brushes.Gray, TextWrapping = TextWrapping.Wrap, MaxWidth = 280,
+                Foreground = (Brush)Application.Current.FindResource("MutedBrush"), TextWrapping = TextWrapping.Wrap, MaxWidth = 280,
             });
             _window = NewWindow("扫码登录 Steam", panel);
             _window.Closed += (_, _) =>

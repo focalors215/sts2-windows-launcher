@@ -65,7 +65,7 @@ public static class SettingsDialogs
 
     private static TextBlock Hint(string text) => new()
     {
-        Text = text, Foreground = Brushes.Gray, TextWrapping = TextWrapping.Wrap, MaxWidth = 360, Margin = new Thickness(0, 0, 0, 12),
+        Text = text, Foreground = (Brush)Application.Current.FindResource("MutedBrush"), TextWrapping = TextWrapping.Wrap, MaxWidth = 360, Margin = new Thickness(0, 0, 0, 12),
     };
 
     private static Window NewWindow(string title, StackPanel panel, out Button ok)

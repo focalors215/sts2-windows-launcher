@@ -33,6 +33,7 @@ public partial class App : Application
 
         try
         {
+            Appearance.Install(this);
             _paths = LauncherPaths.Default();
             var service = new LauncherService(_paths);
             var protector = new DpapiProtector();
@@ -42,6 +43,7 @@ public partial class App : Application
             var ai = new Sts2Launcher.Core.Llm.LlmSettingsStore(Path.Combine(_paths.DataRoot, "ai"), protector);
             var viewModel = new MainViewModel(service, _steam, nexusKeys, webDav, ai);
             var window = new MainWindow { DataContext = viewModel };
+            Appearance.TrackTitleBar(window);
             MainWindow = window;
             window.Show();
 
