@@ -363,7 +363,7 @@
             <TabItem Header="创意工坊">
                 <DockPanel Margin="8" DataContext="{Binding Workshop}" x:DataType="app:WorkshopViewModel">
                     <StackPanel DockPanel.Dock="Top">
-                        <TextBlock Classes="hint" Text="搜索和订阅需要先在 Steam 页面登录；勾选“用尖塔补给站下载”后，不登录也能按 ID 或链接下载。安装的 MOD 会放进 MOD 库，之后在启动配置里勾选即可使用。" />
+                        <TextBlock Classes="hint" Text="不登录也能浏览热门 MOD 和搜索（读取 Steam 社区的公开页面，和安卓启动器一样）；下载需要登录，或勾选“用尖塔补给站下载”。订阅相关功能需要先在 Steam 页面登录。安装的 MOD 会放进 MOD 库，之后在启动配置里勾选即可使用。" />
                         <WrapPanel>
                             <CheckBox Content="用尖塔补给站下载（免登录，第三方服务）" IsChecked="{Binding UseSupplyStation}" Margin="0,0,12,8" />
                             <Button Content="关于尖塔补给站" Command="{Binding AboutStationCommand}" />

@@ -23,7 +23,8 @@ public sealed class WorkshopViewModel : TaskViewModel
     private int _page = 1;
     private uint _total;
     private bool _showingSubscriptions;
-    private string _summary = "登录 Steam 后可以浏览创意工坊。";
+    private string _summary = "";
+    private bool _loadedOnce;
 
     public WorkshopViewModel(LauncherService launcher, SteamService steam, Action modsChanged, Action<string> log) : base(log)
     {
@@ -198,15 +199,26 @@ public sealed class WorkshopViewModel : TaskViewModel
 
     private WorkshopClient Client() => _steam.Workshop(_launcher.Mods, _launcher.ModSources);
 
+    /// <summary>Shows this week's popular items the first time the page is opened (no login needed).</summary>
+    public void LoadIfEmpty()
+    {
+        if (_loadedOnce || IsWorking) return;
+        Load(1, subscriptions: false);
+    }
+
     private async void Load(int page, bool subscriptions)
     {
         if (page < 1) return;
+        _loadedOnce = true;
         await Work(subscriptions ? "正在读取订阅…" : "正在搜索创意工坊…", async ct =>
         {
-            var client = Client();
+            if (subscriptions && !_steam.IsLoggedOn) throw new SteamLoginException("“我的订阅”需要先登录 Steam。浏览、搜索和用尖塔补给站下载都不用登录。");
+            // Signed in: Steam's own query service. Otherwise the public Workshop pages, like the Android launcher.
             var result = subscriptions
-                ? await client.SubscriptionsAsync(page, ct)
-                : await client.QueryAsync(SearchText, Sort.Value, page, ct);
+                ? await Client().SubscriptionsAsync(page, ct)
+                : _steam.IsLoggedOn
+                    ? await Client().QueryAsync(SearchText, Sort.Value, page, ct)
+                    : await Anonymous.BrowseAsync(SearchText, Sort.Value, page, ct);
             _page = page;
             _total = result.Total;
             _showingSubscriptions = subscriptions;
@@ -214,7 +226,10 @@ public sealed class WorkshopViewModel : TaskViewModel
             foreach (var item in result.Items) Items.Add(item);
             Selected = Items.FirstOrDefault();
             int pages = (int)Math.Max(1, (result.Total + WorkshopClient.PageSize - 1) / WorkshopClient.PageSize);
-            Summary = (subscriptions ? "我的订阅" : "搜索结果") + $"：共 {result.Total} 个，第 {page}/{pages} 页";
+            string what = subscriptions ? "我的订阅" : SearchText.Trim().Length > 0 ? "搜索结果" : Sort.Label;
+            Summary = result.TotalIsEstimate
+                ? $"{what}：第 {page} 页" + (result.Items.Count == 0 ? "，没有结果" : "")
+                : $"{what}：共 {result.Total} 个，第 {page}/{pages} 页";
         });
     }
 

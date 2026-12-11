@@ -145,7 +145,14 @@ public sealed class MainViewModel : ObservableObject
 
     private string _currentPage = "首页";
     /// <summary>The page (tab header) to show; the window follows this.</summary>
-    public string CurrentPage { get => _currentPage; set => Set(ref _currentPage, value); }
+    public string CurrentPage
+    {
+        get => _currentPage;
+        set
+        {
+            if (Set(ref _currentPage, value) && value == "创意工坊") Workshop.LoadIfEmpty();
+        }
+    }
 
     /// <summary>The navigation sidebar can be hidden for more room; it is shown by default so it stays discoverable.</summary>
     public bool SidebarVisible { get => _sidebarVisible; set => Set(ref _sidebarVisible, value); }

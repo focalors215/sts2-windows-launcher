@@ -27,7 +27,8 @@ public sealed record WorkshopItem(
     public string UpdatedText => Updated.ToLocalTime().ToString("yyyy-MM-dd");
 }
 
-public sealed record WorkshopPage(uint Total, IReadOnlyList<WorkshopItem> Items);
+/// <summary>One page of results. <paramref name="TotalIsEstimate"/>: the source only said whether a next page exists.</summary>
+public sealed record WorkshopPage(uint Total, IReadOnlyList<WorkshopItem> Items, bool TotalIsEstimate = false);
 
 /// <summary>An installed MOD whose Workshop or Nexus source has a newer version.</summary>
 public sealed record ModUpdate(string ModId, ModSource Source, long NewUpdatedAt, string? NewVersion, string? NewFileId);

@@ -403,3 +403,110 @@ public class MultiplayerWarningTests
     public void RecognisesLanMods(string id, string? name, bool expected) =>
         Assert.Equal(expected, ProfileValidator.IsOtherLanMod(Manifest(id, name)));
 }
+
+public class AnonymousBrowseTests
+{
+    private const string SsrPage = """
+        <html><body><script id="valve-ssr-data" type="application/json">{"renderContext":{"queryData":"{\"queries\":[{\"queryKey\":[\"PlayerLinkDetails\",\"1\"],\"state\":{\"data\":{\"public_data\":{\"persona_name\":\"A\"}}}},{\"queryKey\":[\"WorkshopBrowse\"],\"state\":{\"data\":{\"current_page\":1,\"total_pages\":5,\"total_count\":142,\"results\":[{\"publishedfileid\":\"42\",\"title\":\"Second in API\",\"short_description\":\"<b>Hi</b> there\",\"preview_url\":\"https://img/42\",\"time_updated\":1700000000},{\"publishedfileid\":\"7\",\"title\":\"First\"}]}}}]}"}}</script></body></html>
+        """;
+
+    private const string GridPage = """
+        <div class="workshopItem">
+          <a href="https://steamcommunity.com/sharedfiles/filedetails/?id=11&amp;searchtext=" class="ugc"><img class="workshopItemPreviewImage aspect" src="https://img/11"></a>
+          <a href="https://steamcommunity.com/sharedfiles/filedetails/?id=11"><div class="workshopItemTitle ellipsis">Old &amp; Gold</div></a>
+          <div class="workshopItemAuthorName ellipsis">by&nbsp;<a href="https://steamcommunity.com/id/someone/">Someone</a></div>
+        </div>
+        <script>SharedFileBindMouseHover( "sharedfile_11", false, {"id":"11","title":"Old","description":"Line<br>two"} );</script>
+        <a class="pagebtn" href="?appid=2868840&amp;p=2">&gt;</a>
+        """;
+
+    private static (AnonymousWorkshop Workshop, LambdaHandler Handler) Make(TempDir temp, Func<HttpRequestMessage, HttpResponseMessage> respond)
+    {
+        var handler = new LambdaHandler(respond);
+        var paths = new LauncherPaths(temp.Sub("data"));
+        return (new AnonymousWorkshop(paths, new ModLibrary(paths), new ModSourceStore(Path.Combine(temp.Path, "src.json")), handler), handler);
+    }
+
+    private static HttpResponseMessage Html(string html) => new(HttpStatusCode.OK) { Content = new StringContent(html, Encoding.UTF8, "text/html") };
+
+    [Theory]
+    [InlineData("", WorkshopSort.Trending, "browsesort=trend", "days=7")]
+    [InlineData("卡牌 mod", WorkshopSort.Trending, "browsesort=textsearch", "searchtext=%E5%8D%A1%E7%89%8C%20mod")]
+    [InlineData("", WorkshopSort.MostSubscribed, "browsesort=totaluniquesubscribers", "days=-1")]
+    [InlineData("", WorkshopSort.Newest, "browsesort=mostrecent", "p=3")]
+    public void BuildsPublicBrowseUrls(string search, WorkshopSort sort, string expected, string alsoExpected)
+    {
+        string url = AnonymousWorkshop.BrowsePageUrl(search, sort, 3 - (alsoExpected == "p=3" ? 0 : 2));
+        Assert.StartsWith("https://steamcommunity.com/workshop/browse/?appid=2868840&", url);
+        Assert.Contains(expected, url);
+        Assert.Contains(alsoExpected, url);
+        Assert.Contains("section=readytouseitems", url);
+    }
+
+    [Fact]
+    public void ParsesServerRenderedPage()
+    {
+        var page = AnonymousWorkshop.ParseBrowsePage(SsrPage, 1, 30);
+
+        Assert.False(page.TotalIsEstimate);
+        Assert.Equal(142u, page.Total);
+        Assert.Equal([42UL, 7UL], page.Items.Select(i => i.Id));
+        Assert.Equal(("Hi there", "https://img/42"), (page.Items[0].Description, page.Items[0].PreviewUrl));
+    }
+
+    [Fact]
+    public void ParsesRenderContextLiteral()
+    {
+        string json = """{"queryData":"{\"queries\":[{\"state\":{\"data\":{\"current_page\":2,\"total_pages\":2,\"results\":[{\"publishedfileid\":\"5\",\"title\":\"X\"}]}}}]}"}""";
+        string literal = System.Text.Json.JsonSerializer.Serialize(json)[1..^1];
+        var page = AnonymousWorkshop.ParseBrowsePage($"<script>window.SSR.renderContext=JSON.parse(\"{literal}\");</script>", 2, 30);
+
+        Assert.True(page.TotalIsEstimate);
+        Assert.Equal(31u, page.Total); // page 2, no next page, one item
+        Assert.Equal("X", Assert.Single(page.Items).Title);
+    }
+
+    [Fact]
+    public void ParsesOldItemGrid()
+    {
+        var page = AnonymousWorkshop.ParseBrowsePage(GridPage, 1, 30);
+
+        var item = Assert.Single(page.Items);
+        Assert.Equal((11UL, "Old & Gold", "Line two", "https://img/11"), (item.Id, item.Title, item.Description, item.PreviewUrl));
+        Assert.True(page.TotalIsEstimate);
+        Assert.Equal(31u, page.Total); // a next page exists
+    }
+
+    [Fact]
+    public async Task BrowseKeepsPageOrderAndAddsApiDetails()
+    {
+        using var temp = new TempDir();
+        var (workshop, handler) = Make(temp, request => request.Method == HttpMethod.Get
+            ? Html(SsrPage)
+            : LambdaHandler.Json("""
+                {"response":{"publishedfiledetails":[
+                  {"publishedfileid":"7","result":1,"consumer_app_id":2868840,"title":"First (API)","file_size":"4096","hcontent_file":"55"},
+                  {"publishedfileid":"42","result":1,"consumer_app_id":2868840,"title":"Second (API)","description":""}]}}
+                """));
+
+        var page = await workshop.BrowseAsync("", WorkshopSort.Trending, 1, CancellationToken.None);
+
+        Assert.Equal(["Second (API)", "First (API)"], page.Items.Select(i => i.Title));
+        Assert.Equal("Hi there", page.Items[0].Description); // API left it empty
+        Assert.Equal(55UL, page.Items[1].ManifestId);
+        Assert.Contains(handler.Urls, u => u.StartsWith("https://steamcommunity.com/workshop/browse/", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task BrowseFallsBackToPageFieldsWhenDetailsFail()
+    {
+        using var temp = new TempDir();
+        var (workshop, _) = Make(temp, request => request.Method == HttpMethod.Get
+            ? Html(GridPage)
+            : new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
+
+        var page = await workshop.BrowseAsync("gold", WorkshopSort.Trending, 1, CancellationToken.None);
+
+        Assert.Equal("Old & Gold", Assert.Single(page.Items).Title);
+    }
+}
