@@ -348,7 +348,7 @@
                         <TextBox Text="{Binding CompatibilityNames, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" Height="90"
                                  VerticalScrollBarVisibility="Auto" Width="420" HorizontalAlignment="Left" />
                         <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap"
-                                   Text="游戏会比对双方“影响玩法”的 MOD 名单，不一致就拒绝加入。如果对方装了只能在他那边运行的 MOD（例如安卓专用的），可以把它的名称填在这里，假装自己也装了。只在确定不影响联机同步时使用。" />
+                                   Text="游戏会比对双方“影响玩法”的 MOD 名单，不一致就拒绝加入（提示“模组不匹配”）。启动器自带的“局域网联机”和“启动器工具”不算，安卓也不需要它们；“超过 4 人联机”和其他局域网联机 MOD 算，和安卓一起玩时要关掉。如果对方装了只能在他那边运行的 MOD（例如安卓专用的），可以把它的名称填在这里，假装自己也装了。只在确定不影响联机同步时使用。" />
 
                         <TextBlock Style="{StaticResource SectionTitle}" Text="超过 4 人联机（实验）" Margin="0,16,0,8" />
                         <WrapPanel Margin="0,0,0,6">

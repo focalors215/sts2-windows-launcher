@@ -14,6 +14,14 @@ public sealed record ProfileIssue(IssueLevel Level, string Message, string? ModI
 /// <summary>Checks a launch profile before starting the game. Errors block the launch; warnings do not.</summary>
 public static class ProfileValidator
 {
+    /// <summary>The launcher's LAN MOD. Its manifest says it does not affect gameplay, so the game leaves it out of the
+    /// MOD list peers compare, and Android players (whose LAN support is built in) can join.</summary>
+    public const string LanModId = "sts2launcher_lan";
+
+    /// <summary>The launcher's 5-16 player MOD. It widens lobby fields on the wire, so everyone in the room needs it;
+    /// Android and unmodded PCs cannot play with someone who has it on.</summary>
+    public const string BigRoomModId = "sts2launcher_bigroom";
+
     /// <summary>
     /// Fixes what can be fixed automatically: drops enabled MODs that are no longer in the library, enables missing
     /// dependencies that are in the library (recursively), and orders every MOD after its dependencies (otherwise keeping
@@ -136,6 +144,44 @@ public static class ProfileValidator
                 issues.Add(new(IssueLevel.Error, $"游戏的 mods 文件夹里已经手动放了一份“{manifest.Name}”，会和启动器的副本冲突。请删掉其中一份。", id));
             }
         }
+        AddMultiplayerWarnings(issues, enabled, profile.EnabledMods.Where(byId.ContainsKey).Select(id => byId[id].Manifest), unmanagedGameMods);
         return issues;
+    }
+
+    /// <summary>
+    /// The game refuses peers whose gameplay-relevant MOD lists differ ("模组不匹配"). Android's LAN support is built into
+    /// its launcher, so a PC that brings an extra gameplay MOD for multiplayer cannot play with a phone.
+    /// </summary>
+    private static void AddMultiplayerWarnings(List<ProfileIssue> issues, HashSet<string> enabled,
+        IEnumerable<ModManifest> enabledMods, IReadOnlyList<ModManifest>? unmanagedGameMods)
+    {
+        if (enabled.Contains(BigRoomModId))
+        {
+            issues.Add(new(IssueLevel.Warning,
+                "启用了“超过 4 人联机”：它改了联机数据格式，安卓手机和没启用它的电脑都没法和你联机（会提示“模组不匹配”）。和安卓一起玩时请在配置里取消勾选。",
+                BigRoomModId));
+        }
+        if (!enabled.Contains(LanModId)) return;
+        foreach (var mod in enabledMods.Where(IsOtherLanMod))
+        {
+            issues.Add(new(IssueLevel.Warning,
+                $"“{mod.Name}”也是局域网联机 MOD，和启动器自带的“局域网联机”重复，可能互相冲突；游戏还会把它算作影响玩法的 MOD，安卓或没装它的玩家加入时会提示“模组不匹配”。建议在配置里取消勾选。",
+                mod.Id));
+        }
+        foreach (var mod in (unmanagedGameMods ?? []).Where(IsOtherLanMod))
+        {
+            issues.Add(new(IssueLevel.Warning,
+                $"游戏的 mods 文件夹里手动放了局域网联机 MOD“{mod.Name}”，和启动器自带的“局域网联机”重复，可能互相冲突；安卓或没装它的玩家加入时会提示“模组不匹配”。建议把它移出 mods 文件夹。"));
+        }
+    }
+
+    /// <summary>A third-party LAN MOD, recognised by a separate "LAN" word in its ID or name (e.g.
+    /// SlayTheSpire2.LAN.Multiplayer.Reforged, sts2_lan_connect) or "局域网" in its name.</summary>
+    internal static bool IsOtherLanMod(ModManifest mod)
+    {
+        if (mod.Id.Equals(LanModId, StringComparison.OrdinalIgnoreCase)) return false;
+        static bool HasLanWord(string text) =>
+            System.Text.RegularExpressions.Regex.Split(text, "[^A-Za-z0-9]+").Any(w => w.Equals("lan", StringComparison.OrdinalIgnoreCase));
+        return HasLanWord(mod.Id) || HasLanWord(mod.Name) || mod.Name.Contains("局域网", StringComparison.Ordinal);
     }
 }

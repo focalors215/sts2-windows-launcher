@@ -356,3 +356,50 @@ public class DashboardTests
         Assert.Equal(1, stats.Snapshots);
     }
 }
+
+public class MultiplayerWarningTests
+{
+    private static InstalledMod Mod(TempDir temp, string id) =>
+        new(ModManifest.TryParse(File.ReadAllText(Path.Combine(TestFiles.Mod(temp.Sub("lib", id), id), id + ".json")))!,
+            Path.Combine(temp.Path, "lib", id));
+
+    private static ModManifest Manifest(string id, string? name = null) => new(id, name ?? id, "1.0.0", null, null, null, null, null, null, []);
+
+    [Fact]
+    public void WarnsAboutOtherLanModsNextToTheLaunchersOwn()
+    {
+        using var temp = new TempDir();
+        var library = new[] { Mod(temp, ProfileValidator.LanModId), Mod(temp, "SlayTheSpire2.LAN.Multiplayer.Reforged"), Mod(temp, "PlantMod") };
+        var profile = new LaunchProfile { EnabledMods = [ProfileValidator.LanModId, "SlayTheSpire2.LAN.Multiplayer.Reforged", "PlantMod"] };
+
+        var issues = ProfileValidator.Validate(profile, null, library, [Manifest("sts2_lan_connect")]);
+
+        var warnings = issues.Where(i => i.Level == IssueLevel.Warning).ToList();
+        Assert.Equal(2, warnings.Count);
+        Assert.Contains(warnings, w => w.ModId == "SlayTheSpire2.LAN.Multiplayer.Reforged");
+        Assert.Contains(warnings, w => w.Message.Contains("sts2_lan_connect") && w.Message.Contains("mods 文件夹"));
+
+        profile.EnabledMods.Remove(ProfileValidator.LanModId);
+        Assert.DoesNotContain(ProfileValidator.Validate(profile, null, library), i => i.Level == IssueLevel.Warning);
+    }
+
+    [Fact]
+    public void WarnsThatBigRoomLocksOutAndroid()
+    {
+        using var temp = new TempDir();
+        var library = new[] { Mod(temp, ProfileValidator.BigRoomModId) };
+        var profile = new LaunchProfile { EnabledMods = [ProfileValidator.BigRoomModId] };
+
+        var warning = Assert.Single(ProfileValidator.Validate(profile, null, library), i => i.Level == IssueLevel.Warning);
+        Assert.Contains("安卓", warning.Message);
+    }
+
+    [Theory]
+    [InlineData("SlayTheSpire2.LAN.Multiplayer.Reforged", null, true)]
+    [InlineData("sts2_lan_connect", null, true)]
+    [InlineData("LanternMod", null, false)]
+    [InlineData("PlantMod", "局域网大厅", true)]
+    [InlineData("sts2launcher_lan", null, false)]
+    public void RecognisesLanMods(string id, string? name, bool expected) =>
+        Assert.Equal(expected, ProfileValidator.IsOtherLanMod(Manifest(id, name)));
+}
