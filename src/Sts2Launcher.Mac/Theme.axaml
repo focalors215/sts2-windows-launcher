@@ -1,0 +1,79 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!--
+        The same look as the Windows app (see its Theme.xaml): spire-stone blue-grey, bone-coloured text, brass trim,
+        ember red only for the home card's orb and for problems. Control templates stay Fluent's; the resources below
+        recolour them.
+    -->
+    <SolidColorBrush x:Key="InkBrush">#1B2026</SolidColorBrush>
+    <SolidColorBrush x:Key="SidebarBrush">#161A1F</SolidColorBrush>
+    <SolidColorBrush x:Key="SlateBrush">#252C34</SolidColorBrush>
+    <SolidColorBrush x:Key="LineBrush">#3A434D</SolidColorBrush>
+    <SolidColorBrush x:Key="TextBrush">#E9E2D0</SolidColorBrush>
+    <SolidColorBrush x:Key="MutedBrush">#8F978F</SolidColorBrush>
+    <SolidColorBrush x:Key="BrassBrush">#C7A055</SolidColorBrush>
+    <SolidColorBrush x:Key="EmberBrush">#C8452F</SolidColorBrush>
+    <SolidColorBrush x:Key="DangerBrush">#E0705C</SolidColorBrush>
+    <SolidColorBrush x:Key="InputBrush">#1E242B</SolidColorBrush>
+    <SolidColorBrush x:Key="HoverBrush">#2B333C</SolidColorBrush>
+    <SolidColorBrush x:Key="SelectionBrush">#3A3424</SolidColorBrush>
+    <SolidColorBrush x:Key="RuleBrush">#2C333B</SolidColorBrush>
+
+    <FontFamily x:Key="DisplayFont">Palatino, Kaiti SC, STKaiti, PingFang SC</FontFamily>
+    <FontFamily x:Key="MonoFont">Menlo, monospace</FontFamily>
+
+    <CornerRadius x:Key="ControlCornerRadius">4</CornerRadius>
+
+    <!-- Buttons -->
+    <SolidColorBrush x:Key="ButtonBackground">#252C34</SolidColorBrush>
+    <SolidColorBrush x:Key="ButtonBackgroundPointerOver">#2B333C</SolidColorBrush>
+    <SolidColorBrush x:Key="ButtonBackgroundPressed">#3A3424</SolidColorBrush>
+    <SolidColorBrush x:Key="ButtonBackgroundDisabled">#20262D</SolidColorBrush>
+    <SolidColorBrush x:Key="ButtonForeground">#E9E2D0</SolidColorBrush>
+    <SolidColorBrush x:Key="ButtonForegroundPointerOver">#E9E2D0</SolidColorBrush>
+    <SolidColorBrush x:Key="ButtonForegroundPressed">#E9E2D0</SolidColorBrush>
+    <SolidColorBrush x:Key="ButtonForegroundDisabled">#6A716D</SolidColorBrush>
+    <SolidColorBrush x:Key="ButtonBorderBrush">#3A434D</SolidColorBrush>
+    <SolidColorBrush x:Key="ButtonBorderBrushPointerOver">#56616C</SolidColorBrush>
+    <SolidColorBrush x:Key="ButtonBorderBrushPressed">#56616C</SolidColorBrush>
+    <SolidColorBrush x:Key="ButtonBorderBrushDisabled">#2C333B</SolidColorBrush>
+
+    <!-- The main action of a page: solid brass -->
+    <SolidColorBrush x:Key="AccentButtonBackground">#C7A055</SolidColorBrush>
+    <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver">#D8B36A</SolidColorBrush>
+    <SolidColorBrush x:Key="AccentButtonBackgroundPressed">#B08A43</SolidColorBrush>
+    <SolidColorBrush x:Key="AccentButtonBackgroundDisabled">#5C5033</SolidColorBrush>
+    <SolidColorBrush x:Key="AccentButtonForeground">#231A0B</SolidColorBrush>
+    <SolidColorBrush x:Key="AccentButtonForegroundPointerOver">#231A0B</SolidColorBrush>
+    <SolidColorBrush x:Key="AccentButtonForegroundPressed">#231A0B</SolidColorBrush>
+    <SolidColorBrush x:Key="AccentButtonForegroundDisabled">#1B2026</SolidColorBrush>
+
+    <!-- Text boxes -->
+    <SolidColorBrush x:Key="TextControlBackground">#1E242B</SolidColorBrush>
+    <SolidColorBrush x:Key="TextControlBackgroundPointerOver">#1E242B</SolidColorBrush>
+    <SolidColorBrush x:Key="TextControlBackgroundFocused">#1E242B</SolidColorBrush>
+    <SolidColorBrush x:Key="TextControlForeground">#E9E2D0</SolidColorBrush>
+    <SolidColorBrush x:Key="TextControlForegroundPointerOver">#E9E2D0</SolidColorBrush>
+    <SolidColorBrush x:Key="TextControlForegroundFocused">#E9E2D0</SolidColorBrush>
+    <SolidColorBrush x:Key="TextControlBorderBrush">#3A434D</SolidColorBrush>
+    <SolidColorBrush x:Key="TextControlBorderBrushPointerOver">#56616C</SolidColorBrush>
+    <SolidColorBrush x:Key="TextControlBorderBrushFocused">#C7A055</SolidColorBrush>
+    <SolidColorBrush x:Key="TextControlPlaceholderForeground">#6F7772</SolidColorBrush>
+
+    <!-- Drop-down lists -->
+    <SolidColorBrush x:Key="ComboBoxBackground">#1E242B</SolidColorBrush>
+    <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver">#252C34</SolidColorBrush>
+    <SolidColorBrush x:Key="ComboBoxBorderBrush">#3A434D</SolidColorBrush>
+    <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver">#56616C</SolidColorBrush>
+    <SolidColorBrush x:Key="ComboBoxDropDownBackground">#252C34</SolidColorBrush>
+    <SolidColorBrush x:Key="ComboBoxDropDownBorderBrush">#3A434D</SolidColorBrush>
+
+    <!-- Check boxes: dark mark on brass -->
+    <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundChecked">#231A0B</SolidColorBrush>
+    <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPointerOver">#231A0B</SolidColorBrush>
+
+    <!-- Tables -->
+    <SolidColorBrush x:Key="DataGridColumnHeaderBackgroundBrush">#252C34</SolidColorBrush>
+    <SolidColorBrush x:Key="DataGridColumnHeaderForegroundBrush">#8F978F</SolidColorBrush>
+    <SolidColorBrush x:Key="DataGridGridLinesBrush">#2C333B</SolidColorBrush>
+</ResourceDictionary>

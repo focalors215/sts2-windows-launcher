@@ -60,7 +60,8 @@ public sealed class App : Application
             var webDav = new WebDavService(_paths, protector);
             var ai = new LlmSettingsStore(Path.Combine(_paths.DataRoot, "ai"), protector);
             _viewModel = new MainViewModel(service, _steam, nexusKeys, webDav, ai);
-            WatchForCommandChanges(_viewModel, _viewModel.Steam, _viewModel.Workshop, _viewModel.Nexus, _viewModel.Saves, _viewModel.Logs);
+            WatchForCommandChanges(_viewModel, _viewModel.Steam, _viewModel.Workshop, _viewModel.Nexus, _viewModel.Saves, _viewModel.Logs,
+                _viewModel.Wizard);
             _window = new MainWindow { DataContext = _viewModel };
             desktop.MainWindow = _window;
         }

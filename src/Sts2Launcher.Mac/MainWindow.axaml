@@ -10,8 +10,12 @@
         x:Class="Sts2Launcher.App.MainWindow"
         x:DataType="app:MainViewModel"
         Title="杀戮尖塔 2 启动器"
-        Width="1040" Height="720" MinWidth="800" MinHeight="540"
+        Width="1180" Height="760" MinWidth="900" MinHeight="580"
         WindowStartupLocation="CenterScreen">
+    <Window.Resources>
+        <app:StepIsConverter x:Key="StepIs" />
+    </Window.Resources>
+    <Grid>
     <DockPanel>
         <!-- Busy bar: shown during imports -->
         <Border DockPanel.Dock="Bottom" Padding="12,6" IsVisible="{Binding IsBusy}">
@@ -21,7 +25,169 @@
             </DockPanel>
         </Border>
 
-        <TabControl x:Name="Tabs" Margin="8">
+        <TabControl x:Name="Tabs" Classes="nav home">
+            <TabControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <StackPanel />
+                </ItemsPanelTemplate>
+            </TabControl.ItemsPanel>
+
+            <!-- ===== 首页 ===== -->
+            <!-- The one bold element: the launch profile as a playing card. Everything around it stays quiet. -->
+            <TabItem Header="首页">
+                <ScrollViewer>
+                    <Grid Margin="16,30,16,16" ColumnDefinitions="300,40,*">
+                        <StackPanel Grid.Column="0">
+                            <Grid Width="280" Height="380" HorizontalAlignment="Left" Margin="14,14,0,0">
+                                <Border Classes="card" Classes.problem="{Binding HasErrors}" CornerRadius="14" BorderThickness="3"
+                                        Background="#2C4A5E" Padding="14" BoxShadow="0 10 26 0 #80000000" ToolTip.Tip="{Binding ProfileSummary}">
+                                    <DockPanel>
+                                        <!-- Name banner -->
+                                        <Border DockPanel.Dock="Top" Margin="22,2,6,10" Background="#3B3328" BorderBrush="{DynamicResource BrassBrush}"
+                                                BorderThickness="1" CornerRadius="4" Padding="6,4">
+                                            <TextBlock Text="{Binding CardTitle}" Classes="display" FontSize="19" HorizontalAlignment="Center"
+                                                       TextTrimming="CharacterEllipsis" />
+                                        </Border>
+                                        <!-- Art: the Spire, drawn in brass lines -->
+                                        <Grid DockPanel.Dock="Top" Height="132">
+                                            <Border CornerRadius="6" BorderBrush="#1A2B37" BorderThickness="1">
+                                                <Border.Background>
+                                                    <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+                                                        <GradientStop Color="#20384A" Offset="0" />
+                                                        <GradientStop Color="#152633" Offset="1" />
+                                                    </LinearGradientBrush>
+                                                </Border.Background>
+                                                <Viewbox Height="112" Margin="0,4,0,8">
+                                                    <Canvas Width="120" Height="130">
+                                                        <Path Stroke="{DynamicResource BrassBrush}" StrokeThickness="1.6" StrokeJoin="Round"
+                                                              Data="M60,6 L70,34 L66,34 L74,62 L69,62 L80,100 L40,100 L51,62 L46,62 L54,34 L50,34 Z M56,48 H64 M54,76 H66 M52,88 H68" />
+                                                        <Path Stroke="{DynamicResource BrassBrush}" StrokeThickness="1.6" Opacity="0.6"
+                                                              Data="M8,118 C30,104 45,112 60,104 C75,112 92,102 112,116" />
+                                                        <Ellipse Canvas.Left="57.6" Canvas.Top="19.6" Width="4.8" Height="4.8" Fill="{DynamicResource BrassBrush}" />
+                                                    </Canvas>
+                                                </Viewbox>
+                                            </Border>
+                                            <!-- Type line -->
+                                            <Border VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,-11" Width="110"
+                                                    Background="#1E2B34" BorderBrush="{DynamicResource BrassBrush}" BorderThickness="1" CornerRadius="10">
+                                                <TextBlock Text="启动配置" FontSize="12" Foreground="#D8CBA8" HorizontalAlignment="Center" Margin="0,1" />
+                                            </Border>
+                                        </Grid>
+                                        <!-- Description -->
+                                        <Border Margin="0,18,0,0" Background="#1A242C" CornerRadius="6" Padding="14,10">
+                                            <StackPanel TextElement.Foreground="#DCD5C3">
+                                                <StackPanel Orientation="Horizontal" Spacing="5">
+                                                    <TextBlock Text="游戏" LineHeight="22" />
+                                                    <TextBlock Text="{Binding CardGameText}" Foreground="{DynamicResource BrassBrush}" FontWeight="SemiBold" LineHeight="22" />
+                                                </StackPanel>
+                                                <TextBlock Text="{Binding CardModsText}" TextWrapping="Wrap" LineHeight="22" MaxLines="3"
+                                                           TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding CardSaveText}" LineHeight="22" TextWrapping="Wrap" />
+                                                <TextBlock Text="{Binding CardProblemText}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" LineHeight="22" />
+                                            </StackPanel>
+                                        </Border>
+                                    </DockPanel>
+                                </Border>
+                                <!-- Cost orb: how many MODs this profile loads -->
+                                <Grid Width="48" Height="48" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="-14,-14,0,0"
+                                      ToolTip.Tip="这个配置启用的 MOD 数">
+                                    <Ellipse Stroke="#E9C98A" StrokeThickness="2">
+                                        <Ellipse.Fill>
+                                            <RadialGradientBrush GradientOrigin="35%,30%" Center="35%,30%" RadiusX="80%" RadiusY="80%">
+                                                <GradientStop Color="#F08A5D" Offset="0" />
+                                                <GradientStop Color="#C8452F" Offset="0.6" />
+                                                <GradientStop Color="#7A2116" Offset="1" />
+                                            </RadialGradientBrush>
+                                        </Ellipse.Fill>
+                                    </Ellipse>
+                                    <TextBlock Text="{Binding CardOrb}" Classes="display" FontSize="22" FontWeight="Bold" Foreground="#FFF4E0"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Grid>
+                            </Grid>
+
+                            <Button Classes="accent" Command="{Binding LaunchCommand}" Width="280" Height="48" HorizontalAlignment="Left" Margin="14,22,0,0">
+                                <TextBlock Text="启动游戏" Classes="display" FontSize="22" />
+                            </Button>
+                            <DockPanel Margin="14,12,0,0" Width="280" HorizontalAlignment="Left">
+                                <TextBlock Text="换配置" Classes="muted" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                <ComboBox ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfile}">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate x:DataType="state:LaunchProfile">
+                                            <TextBlock Text="{Binding Name}" />
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+                            </DockPanel>
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="2" MaxWidth="520" HorizontalAlignment="Left">
+                            <TextBlock Text="{Binding GreetingText}" Classes="display" FontSize="26" Margin="0,10,0,0" />
+                            <TextBlock Text="{Binding StatusLine}" Classes="status" Classes.problem="{Binding HasErrors}" FontSize="14"
+                                       Margin="0,6,0,14" TextWrapping="Wrap" />
+                            <Button Classes="link" Command="{Binding OpenUpdatePageCommand}" IsVisible="{Binding HasUpdate}" Margin="0,0,0,14">
+                                <TextBlock Text="{Binding UpdateText}" TextWrapping="Wrap" Foreground="{DynamicResource BrassBrush}" />
+                            </Button>
+
+                            <!-- Facts: label / value / detail rows on hairline rules -->
+                            <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0">
+                                <StackPanel>
+                                    <Border Classes="fact">
+                                        <DockPanel>
+                                            <TextBlock Text="游戏" Width="80" Classes="muted" />
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding StatGameValue}" FontSize="15" />
+                                                <TextBlock Text="{Binding StatGameSub}" FontSize="12" Classes="muted" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+                                    <Border Classes="fact">
+                                        <DockPanel>
+                                            <TextBlock Text="MOD" Width="80" Classes="muted" />
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding StatModsValue}" FontSize="15" />
+                                                <TextBlock Text="{Binding StatModsSub}" FontSize="12" Classes="muted" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+                                    <Border Classes="fact">
+                                        <DockPanel>
+                                            <TextBlock Text="存档" Width="80" Classes="muted" />
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding StatSavesValue}" FontSize="15" />
+                                                <TextBlock Text="{Binding StatSavesSub}" FontSize="12" Classes="muted" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+                                    <Border Classes="fact">
+                                        <DockPanel>
+                                            <TextBlock Text="快照" Width="80" Classes="muted" />
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding StatSnapshotsValue}" FontSize="15" />
+                                                <TextBlock Text="{Binding StatSnapshotsSub}" FontSize="12" Classes="muted" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+                                </StackPanel>
+                            </Border>
+
+                            <TextBlock Text="常用操作" Classes="section" Margin="0,24,0,4" />
+                            <UniformGrid Columns="2">
+                                <Button Classes="link" Content="查找 Steam 版游戏" Command="{Binding FindSteamCommand}" />
+                                <Button Classes="link" Content="导入游戏压缩包" Command="{Binding ImportGameZipCommand}" />
+                                <Button Classes="link" Content="导入 MOD" Command="{Binding ImportModFileCommand}" />
+                                <Button Classes="link" Content="浏览创意工坊" Command="{Binding NavigateCommand}" CommandParameter="创意工坊" />
+                                <Button Classes="link" Content="局域网联机设置" Command="{Binding NavigateCommand}" CommandParameter="联机" />
+                                <Button Classes="link" Content="存档与快照" Command="{Binding NavigateCommand}" CommandParameter="存档" />
+                                <Button Classes="link" Content="打开存档文件夹" Command="{Binding Saves.OpenSaveFolderCommand}" />
+                                <Button Classes="link" Content="全部解锁" Command="{Binding UnlockAllCommand}" />
+                                <Button Classes="link" Content="分析日志" Command="{Binding NavigateCommand}" CommandParameter="日志" />
+                                <Button Classes="link" Content="重新看新手引导" Command="{Binding Wizard.OpenCommand}" />
+                            </UniformGrid>
+                        </StackPanel>
+                    </Grid>
+                </ScrollViewer>
+            </TabItem>
+
             <!-- ===== 启动 ===== -->
             <TabItem Header="启动">
                 <Grid Margin="8" ColumnDefinitions="*,16,*">
@@ -86,6 +252,8 @@
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
+                            <Button Content="一键修复" Command="{Binding AutoFixCommand}" IsVisible="{Binding HasIssues}"
+                                    ToolTip.Tip="启用 MOD 库里已有但没勾选的前置、把前置排到前面、移除已删除的 MOD" />
                             <TextBlock Text="{Binding UnmanagedModsText}" Classes="hint" />
                             <TextBlock Classes="section" Text="记录" Margin="0,8,0,8" />
                         </StackPanel>
@@ -188,7 +356,21 @@
             <TabItem Header="创意工坊">
                 <DockPanel Margin="8" DataContext="{Binding Workshop}" x:DataType="app:WorkshopViewModel">
                     <StackPanel DockPanel.Dock="Top">
-                        <TextBlock Classes="hint" Text="需要先在 Steam 页面登录。安装的 MOD 会放进 MOD 库，之后在启动配置里勾选即可使用；不会改动 Steam 客户端的订阅下载目录。" />
+                        <TextBlock Classes="hint" Text="搜索和订阅需要先在 Steam 页面登录；勾选“用尖塔补给站下载”后，不登录也能按 ID 或链接下载。安装的 MOD 会放进 MOD 库，之后在启动配置里勾选即可使用。" />
+                        <WrapPanel>
+                            <CheckBox Content="用尖塔补给站下载（免登录，第三方服务）" IsChecked="{Binding UseSupplyStation}" Margin="0,0,12,8" />
+                            <Button Content="关于尖塔补给站" Command="{Binding AboutStationCommand}" />
+                            <Button Content="访问站点" Command="{Binding OpenStationCommand}" />
+                        </WrapPanel>
+                        <DockPanel Margin="0,0,0,6">
+                            <Button DockPanel.Dock="Right" Content="按 ID 查找" Command="{Binding LookupCommand}" Margin="0" />
+                            <TextBlock DockPanel.Dock="Left" Text="物品 ID 或链接：" VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <TextBox Text="{Binding ItemIdText}" Margin="0,0,8,0">
+                                <TextBox.KeyBindings>
+                                    <KeyBinding Gesture="Enter" Command="{Binding LookupCommand}" />
+                                </TextBox.KeyBindings>
+                            </TextBox>
+                        </DockPanel>
                         <DockPanel Margin="0,0,0,6">
                             <Button DockPanel.Dock="Right" Content="搜索" Command="{Binding SearchCommand}" Margin="0" />
                             <ComboBox DockPanel.Dock="Right" Width="120" Margin="0,0,8,0" ItemsSource="{Binding Sorts}" SelectedItem="{Binding Sort}" />
@@ -391,8 +573,8 @@
                     </DockPanel>
                     <Grid ColumnDefinitions="*,16,*">
                         <!-- Snapshots -->
-                        <DockPanel>
-                            <StackPanel DockPanel.Dock="Top">
+                        <ScrollViewer>
+                            <StackPanel Margin="0,0,12,0">
                                 <TextBlock Classes="section" Text="存档快照" />
                                 <TextBlock Classes="hint" Text="快照是整个存档文件夹的完整备份。下载云存档或 WebDAV 存档前、恢复快照前会自动拍一个。恢复时会先检查快照是否完整，不完整就不会动你的存档。" />
                                 <TextBlock Text="{Binding SaveLabel, Mode=OneWay}" TextWrapping="Wrap" Margin="0,0,0,2" />
@@ -411,19 +593,26 @@
                                     <Button Content="打开存档文件夹" Command="{Binding OpenSaveFolderCommand}" />
                                 </WrapPanel>
                                 <WrapPanel>
+                                    <Button Content="导出存档 ZIP…" Command="{Binding ExportZipCommand}" />
+                                    <Button Content="导入存档 ZIP…" Command="{Binding ImportZipCommand}" />
+                                    <Button Content="一般存档 → MOD 存档" Command="{Binding ToModdedCommand}" />
+                                    <Button Content="MOD 存档 → 一般存档" Command="{Binding ToNormalCommand}" />
+                                </WrapPanel>
+                                <TextBlock Classes="hint" Text="{Binding ModSavesText, Mode=OneWay}" />
+                                <WrapPanel>
                                     <Button Content="全部解锁…" Command="{Binding $parent[Window].((app:MainViewModel)DataContext).UnlockAllCommand}" />
                                 </WrapPanel>
                                 <TextBlock Classes="hint" Text="给当前配置的存档解锁全部内容（需要启动器自带的“启动器工具”MOD，会自动启用）。" />
+                                <DataGrid ItemsSource="{Binding Snapshots}" SelectedItem="{Binding Selected}" Height="240">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="时间" Width="188" Binding="{Binding CreatedText}" x:DataType="saves:SaveSnapshot" />
+                                        <DataGridTextColumn Header="原因" Width="*" Binding="{Binding ReasonText}" x:DataType="saves:SaveSnapshot" />
+                                        <DataGridTextColumn Header="文件" Width="64" Binding="{Binding FileCount}" x:DataType="saves:SaveSnapshot" />
+                                        <DataGridTextColumn Header="大小" Width="70" Binding="{Binding SizeText}" x:DataType="saves:SaveSnapshot" />
+                                    </DataGrid.Columns>
+                                </DataGrid>
                             </StackPanel>
-                            <DataGrid ItemsSource="{Binding Snapshots}" SelectedItem="{Binding Selected}">
-                                <DataGrid.Columns>
-                                    <DataGridTextColumn Header="时间" Width="205" Binding="{Binding CreatedText}" x:DataType="saves:SaveSnapshot" />
-                                    <DataGridTextColumn Header="原因" Width="*" Binding="{Binding ReasonText}" x:DataType="saves:SaveSnapshot" />
-                                    <DataGridTextColumn Header="文件数" Width="70" Binding="{Binding FileCount}" x:DataType="saves:SaveSnapshot" />
-                                    <DataGridTextColumn Header="大小" Width="80" Binding="{Binding SizeText}" x:DataType="saves:SaveSnapshot" />
-                                </DataGrid.Columns>
-                            </DataGrid>
-                        </DockPanel>
+                        </ScrollViewer>
 
                         <!-- WebDAV -->
                         <ScrollViewer Grid.Column="2">
@@ -447,7 +636,7 @@
                                     <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding Slot, UpdateSourceTrigger=LostFocus}" Margin="0,0,0,4"
                                              ToolTip.Tip="对应安卓版的“远端槽位”；不填时安卓版用启动配置的编号，默认是 default" />
                                 </Grid>
-                                <TextBlock Text="{Binding UrlWarning}" Foreground="#D13438" TextWrapping="Wrap" />
+                                <TextBlock Text="{Binding UrlWarning}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" />
                                 <TextBlock Classes="hint" Text="{Binding RemoteFolderText}" Margin="0,0,0,4" />
                                 <CheckBox Content="同时同步游戏设置（settings.save）" IsChecked="{Binding IncludeSettings}" Margin="0,0,0,6" />
                                 <WrapPanel>
@@ -541,6 +730,14 @@
                 <StackPanel Margin="8">
                     <TextBlock Classes="section" Text="杀戮尖塔 2 启动器（macOS）" />
                     <TextBlock Classes="hint" Text="非官方工具，与 Mega Crit 无关。需要你自己拥有正版《杀戮尖塔 2》。" />
+                    <TextBlock Text="{Binding CurrentVersionText}" Margin="0,8,0,4" />
+                    <WrapPanel>
+                        <Button Content="检查更新" Command="{Binding CheckUpdateCommand}" />
+                        <Button Content="打开发布页" Command="{Binding OpenUpdatePageCommand}" IsVisible="{Binding HasUpdate}" />
+                        <CheckBox Content="启动时自动检查" IsChecked="{Binding CheckForUpdates}" Margin="4,0,0,8" />
+                    </WrapPanel>
+                    <TextBlock Text="{Binding UpdateText}" Classes="hint" />
+                    <TextBlock Classes="hint" Text="发布页目前只有 Windows 版安装包；macOS 版请到项目的 GitHub Actions 页面下载最新构建。" />
                     <TextBlock Text="启动器数据目录：" Margin="0,8,0,4" />
                     <TextBox Text="{Binding DataRoot, Mode=OneWay}" IsReadOnly="True" Margin="0,0,0,8" />
                     <Button Content="打开数据目录" Command="{Binding OpenDataFolderCommand}" />
@@ -549,4 +746,66 @@
             </TabItem>
         </TabControl>
     </DockPanel>
+
+    <!-- ===== First-run guide (overlay) ===== -->
+    <Grid DataContext="{Binding Wizard}" x:DataType="app:WizardViewModel" IsVisible="{Binding IsOpen}">
+        <Border Background="#E6101317" />
+        <Border Width="620" VerticalAlignment="Center" HorizontalAlignment="Center" Background="{DynamicResource SlateBrush}"
+                BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" CornerRadius="6" BoxShadow="0 8 30 0 #80000000">
+            <DockPanel Margin="32,28,32,24">
+                <!-- Header: where you are in the guide -->
+                <StackPanel DockPanel.Dock="Top">
+                    <TextBlock Text="{Binding StepText}" Classes="muted" />
+                    <TextBlock Text="{Binding StepTitle}" Classes="display" FontSize="26" Margin="0,4,0,14" />
+                    <ProgressBar MinHeight="3" Height="3" Minimum="0" Maximum="4" Value="{Binding Step, Mode=OneWay}" />
+                </StackPanel>
+                <!-- Footer -->
+                <DockPanel DockPanel.Dock="Bottom" Margin="0,16,0,0" LastChildFill="False">
+                    <Button DockPanel.Dock="Left" Content="跳过引导" Command="{Binding SkipCommand}" Background="Transparent" BorderBrush="Transparent" Margin="0" />
+                    <Button DockPanel.Dock="Right" Classes="accent" Content="{Binding NextText}" Command="{Binding NextCommand}" MinWidth="112" Margin="0" />
+                    <Button DockPanel.Dock="Right" Content="上一步" Command="{Binding BackCommand}" Margin="0,0,10,0" />
+                </DockPanel>
+                <!-- Pages -->
+                <Grid Margin="0,22,0,0" MinHeight="220">
+                    <StackPanel IsVisible="{Binding Step, Converter={StaticResource StepIs}, ConverterParameter=0}">
+                        <TextBlock Classes="lead" Text="这是《杀戮尖塔 2》电脑版的启动器，和安卓启动器的功能一一对应：管理多个游戏版本和启动配置，MOD 库与创意工坊，存档快照与云同步，局域网联机。" />
+                        <TextBlock Classes="hint" Text="游戏总是以离线模式直接启动，不需要打开 Steam 客户端。" />
+                        <TextBlock Classes="hint" Text="你手动放进游戏 mods 文件夹的 MOD 不会被改动；覆盖存档之前都会先拍快照。" />
+                        <TextBlock Classes="hint" Text="这是非官方工具，与 Mega Crit 无关，需要你自己拥有正版游戏。" />
+                    </StackPanel>
+
+                    <StackPanel IsVisible="{Binding Step, Converter={StaticResource StepIs}, ConverterParameter=1}">
+                        <TextBlock Classes="lead" Text="{Binding GamesText}" />
+                        <WrapPanel>
+                            <Button Content="查找 Steam 版" Command="{Binding Main.FindSteamCommand}" />
+                            <Button Content="选择游戏文件夹" Command="{Binding Main.AddFolderCommand}" />
+                            <Button Content="导入游戏压缩包" Command="{Binding Main.ImportGameZipCommand}" />
+                        </WrapPanel>
+                        <TextBlock Classes="hint" Text="手上没有游戏文件？完成引导后到“Steam”页登录，可以直接下载任意版本。" />
+                    </StackPanel>
+
+                    <StackPanel IsVisible="{Binding Step, Converter={StaticResource StepIs}, ConverterParameter=2}">
+                        <TextBlock Classes="lead" Text="游戏只要加载了任何 MOD（包括启动器自带的联机 MOD），就会改用另一套“MOD 存档”，和不开 MOD 时的进度互不相通。" />
+                        <TextBlock Classes="hint" Text="第一次切换时启动器会提醒你，可以一键把现有进度复制过去，复制前会先拍快照。之后也可以在“存档”页随时双向复制。" />
+                        <TextBlock Classes="hint" Text="每个启动配置都可以勾选“独立存档”，各用各的进度。" />
+                        <TextBlock Classes="hint" Text="“存档”页可以导出和导入存档 ZIP（和安卓启动器通用），也可以用 WebDAV 或 Steam 云存档在手机和电脑之间同步。" />
+                    </StackPanel>
+
+                    <StackPanel IsVisible="{Binding Step, Converter={StaticResource StepIs}, ConverterParameter=3}">
+                        <TextBlock Classes="lead" Text="给自己起个联机名字。启动配置里勾选“局域网联机”MOD 后，输入房主的 IP 就能和同一局域网里的电脑或安卓手机一起玩。" />
+                        <TextBlock Text="玩家名称（可以不填）" Margin="0,0,0,6" />
+                        <TextBox Text="{Binding Main.Lan.PlayerName}" MaxLength="32" Margin="0,0,0,8" />
+                        <TextBlock Text="{Binding Main.Lan.PeerIdText}" Classes="hint" />
+                    </StackPanel>
+
+                    <StackPanel IsVisible="{Binding Step, Converter={StaticResource StepIs}, ConverterParameter=4}">
+                        <TextBlock Classes="lead" Text="准备好了。首页那张卡就是你当前的启动配置，点下面的“启动游戏”开始。" />
+                        <TextBlock Classes="hint" Text="左侧导航进入各个功能页。想再看一遍引导，点首页的“重新看新手引导”。" />
+                        <TextBlock Classes="hint" Text="没有 Steam 账号也能下载创意工坊 MOD：在“创意工坊”页勾选“用尖塔补给站下载”。" />
+                    </StackPanel>
+                </Grid>
+            </DockPanel>
+        </Border>
+    </Grid>
+    </Grid>
 </Window>
